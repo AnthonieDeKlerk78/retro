@@ -26,7 +26,9 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 
 ## Local development
 
-Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. With no environment settings, Vite hosts a temporary in-memory PostgreSQL database through PGlite. Restarting the server clears its rooms. For phone testing on a trusted local network, run `npm run dev -- --host` and open the printed network URL on both devices.
+With Node.js 24 and npm installed, run `./start.sh` from the project root. It installs dependencies on first use and when the lockfile changes, then starts Vite. Open the URL printed in the terminal. Press Ctrl+C to stop.
+
+For phone testing on a trusted Wi-Fi network, run `./start.sh --host` and open the printed network URL on both devices. With no environment settings, Vite hosts a temporary in-memory PostgreSQL database through PGlite. Restarting the server clears its rooms.
 
 To connect locally to a hosted backend instead, copy `.env.example` to `.env.local` and set the project URL and the Supabase **publishable** key. Use a separate test project if working with real sessions.
 
