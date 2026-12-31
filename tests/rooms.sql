@@ -130,6 +130,10 @@ begin
   perform pg_temp.expect_error('read', guest, 'P0002');
   perform pg_temp.expect_error('join', host || '{"name":"New"}', 'P0002');
   perform public.board_request('end', other_room);
+
+  perform set_config('request.method', 'POST', true);
+  assert public.board_request('read', guest)->>'code' = 'P0002';
+  assert current_setting('response.status', true) = '404';
 end;
 $$;
 
