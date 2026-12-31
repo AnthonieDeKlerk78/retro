@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Ellipsis, LockKeyhole, Minimize2, Presentation, QrCode, StickyNote, UsersRound } from 'lucide-react'
 import { changeRoom, readRoom, RoomError, type Access, type Board, type Change } from './rooms'
 import { RoomDialogs, type Dialog } from './RoomDialogs'
+import { clearBoardPhotos } from './BoardImages'
+import { BoardTabs } from './BoardTabs'
 import { BoardCanvas } from './BoardCanvas'
 import { Brand } from './ui'
 
@@ -16,10 +18,37 @@ export function Room({ access, initial, exit }: Props) {
   const [disconnected, setDisconnected] = useState(false)
   const [presenting, setPresenting] = useState(false)
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [listView, setListView] = useState(() => window.innerWidth < 700)
+  const [selection, setSelection] = useState<{ id: string; version: number } | null>(() => {
+    try { return JSON.parse(sessionStorage.getItem('stickies:view:' + access.code) || 'null') }
+    catch { return null }
+  })
+  const [editingId, setEditingId] = useState('')
+  const [layoutKey, setLayoutKey] = useState(0)
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const revision = useRef(initial?.revision)
   const active = useRef(true)
+
+  const chosen = selection && selection.version === board?.focusVersion ? selection.id : board?.focusBoardId
+  const current = board?.boards.find(b => b.id === chosen) ?? board?.boards[0]
+  const editing = board?.boards.find(b => b.id === editingId) ?? current
+  const list = listView && !presenting
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 3000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  function select(id: string) {
+    if (!board) return
+    const selected = { id, version: board.focusVersion }
+    setSelection(selected)
+    try { sessionStorage.setItem('stickies:view:' + access.code, JSON.stringify(selected)) }
+    catch { /* Browsing can continue without remembering this tab on refresh. */ }
+  }
 
   function apply(next: Board) {
     // An in-flight poll can arrive after a newer response to a write.
@@ -58,6 +87,7 @@ export function Room({ access, initial, exit }: Props) {
     window.addEventListener('online', poll)
     return () => {
       active.current = false
+      clearBoardPhotos()
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', poll)
       window.removeEventListener('online', poll)
@@ -92,6 +122,9 @@ export function Room({ access, initial, exit }: Props) {
   }
 
   function open(value: Dialog | null) {
+    if (busy && value) return
+    // Keep a note draft tied to its original board when the host switches the group.
+    if (value && !dialog && current) setEditingId(current.id)
     setDialog(value)
     setError('')
   }
@@ -103,7 +136,12 @@ export function Room({ access, initial, exit }: Props) {
     try {
       const result = await changeRoom(access, change)
       if (!active.current) return
-      if ('ended' in result) return exit('Session ended. The board and its notes were deleted.', true)
+      if ('ended' in result) return exit('Session ended. All boards, images and notes were deleted.', true)
+      if (change.action === 'layout') {
+        setLayoutKey(n => n + 1)
+        setListView(false)
+      }
+      if (change.action === 'focus') setNotice('Everyone has been brought to this board.')
       apply(result)
       setDisconnected(false)
       open(null)
@@ -114,10 +152,11 @@ export function Room({ access, initial, exit }: Props) {
     } finally { setBusy(false) }
   }
 
-  if (!board) return <main className="loading" role="status">
+  if (!board || !current || !editing) return <main className="loading" role="status">
     <Brand/><p>{disconnected ? 'Trying to reconnect to your board…' : 'Opening your board…'}</p>
   </main>
 
+  const noteCount = board.notes.filter(note => note.boardId === current.id).length
   return <main className={'room' + (presenting ? ' presenting' : '')}>
     <header className="board-bar">
       {!presenting && <Brand />}
@@ -126,7 +165,7 @@ export function Room({ access, initial, exit }: Props) {
         <div className="stats">
           <span className={disconnected ? 'connection offline' : 'connection'}>{disconnected ? 'Reconnecting…' : 'Live'}</span>
           <span><UsersRound size={15} />{board.memberCount} joined</span>
-          <span><StickyNote size={15} />{board.notes.length} {board.notes.length === 1 ? 'note' : 'notes'}</span>
+          <span><StickyNote size={15} />{noteCount} {noteCount === 1 ? 'note' : 'notes'}</span>
         </div>
       </div>
       <div className="room-controls">
@@ -139,13 +178,17 @@ export function Room({ access, initial, exit }: Props) {
         {!presenting && <button className="icon-button" aria-label="Session menu" title="Session menu" onClick={() => open({type:'settings'})}><Ellipsis /></button>}
       </div>
     </header>
+    <BoardTabs {...{ board, current, list, select, open, presenting, busy }} toggle={() => setListView(v => !v)}
+      focus={() => save({ action: 'focus', boardId: current.id })} />
     {board.locked && <div className="pause-bar" role="status">
       <LockKeyhole size={16} />Posting is paused
       {board.host && !presenting && <button onClick={() => open({type:'settings'})}>Manage</button>}
     </div>}
-    <BoardCanvas key={String(presenting)} board={board} presenting={presenting}
-      onOpen={(section, note) => open(note ? {type:'read', note} : {type:'write', section})} />
-    {dialog && <RoomDialogs key={dialog.type} {...{ board, dialog, busy, open, save, error, presenting }}
+    <BoardCanvas key={[current.id, presenting, list, layoutKey].join('-')}
+      {...{ board, access, current, list, presenting, busy, open, save }} />
+    {!dialog && (error || notice) && <button className="room-toast" role={error ? 'alert' : 'status'}
+      onClick={() => { setError(''); setNotice('') }}>{error || notice}</button>}
+    {dialog && <RoomDialogs key={dialog.type} current={editing} {...{ access, board, dialog, busy, open, save, error, presenting }}
       leave={() => exit('', !board.host)} />}
   </main>
 }

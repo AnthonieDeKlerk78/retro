@@ -6,18 +6,21 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 
 ## Run a session
 
-1. Open **Create a session**, enter your name and title, and customize up to eight sections.
-2. Start the session. Select the code at the top to show a QR code or copy an invitation. Guests can also open the home page and enter the code and a nickname.
-3. Choose **Present** on the display. Use **+** and **−** to zoom, the percentage to reset, and the corners icon to fit all sections. Scroll or drag the background to move around. Select any note to enlarge it.
-4. Guests can add notes in any section, choose a color, and edit or remove their own notes. The host can remove any note or pause posting in the session menu.
-5. Use **Download Markdown** in the host menu to keep a copy, then **End session** to delete the board.
+1. Open **Create a session**, enter your name and title, and choose up to eight sections in columns, rows, or a grid.
+2. Select the room code to show a QR code or copy an invitation. Guests can also open the home page and enter the code and a nickname.
+3. On the canvas, use **Section** to add a question and **Image** to upload a picture. You can also drop an image onto the canvas. Drag the grip or four-way arrow to move an item and drag its lower-right corner to resize it. Focus these handles and use arrow keys for small adjustments. Sections grow with the notes inside them. **Layout** resets the section positions.
+4. Drag the canvas or scroll to pan in any direction. Use a pinch gesture, Ctrl/Command and scroll, or the zoom controls. Select the percentage to reset zoom, or the corners icon to fit the board. **Present** fills the display. A phone starts in **List** view for easy reading and posting. Switch to **Canvas** for the spatial layout.
+5. **New board** creates a separate workspace in the same session and switches everyone to it. Use the tabs to revisit earlier boards. **Bring everyone here** takes the group to your selected board and sets it as the default for new arrivals. Notes in progress still go to their original board.
+6. Guests can add colored notes in any section and edit or remove their own notes. Hosts can remove any note, select a picture to remove it, and pause posting across the whole session.
+7. Use **Download Markdown** in the host menu to keep a copy of the feedback, then **End session** to delete all boards and images.
 
 ## Access and storage
 
 - Anyone with the code can join, read and post. Names are unverified. Keep codes in the group, use nicknames and avoid personal or sensitive information. New notes appear without pre-approval.
 - The server issues a random per-member token, kept in the browser tab's session storage. Reloading the tab keeps access. Keep the original host tab open to retain host controls. Sharing a room link shares only the room code.
-- A board expires after 24 hours or when its host ends it. Hosted cleanup runs every 10 minutes. A board allows 250 joins including the host and up to 500 notes of 240 characters each. The joined count is cumulative.
-- Exports include authors and messages. Keep downloads private. They are not committed to GitHub.
+- A session expires after 24 hours or when its host ends it. Hosted cleanup runs every 10 minutes. A session allows 12 boards, 20 images, 250 joins including the host, and up to 500 notes of 240 characters each. The joined count is cumulative.
+- JPEG, PNG, and WebP images are resampled to JPEG in the browser, with white behind transparent pixels. The longest edge is at most 1600 pixels and each compressed file is at most 675 KB. A private database table holds the image data. Only room members can fetch it through the room API. Photos are loaded separately from the live note updates.
+- Exports include all boards, authors, messages, and image descriptions. The image files themselves are omitted. Keep downloads private. They are not committed to GitHub.
 - The client polls the board every 1.5 seconds while visible, requesting only a change check when possible. Database operations go through one restricted function. No database password or server secret is needed by the browser.
 - This is designed for small, supervised groups. Anyone can create rooms. For broader traffic, add rate limiting and review the hosting account's usage and retention settings.
 

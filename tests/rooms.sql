@@ -6,13 +6,15 @@ set local plpgsql.check_asserts = on;
 insert into retro_private.rooms (code, title, sections, expires_at)
 values ('OLD123', 'Expired', '{A}', now() - interval '1 second'),
        ('BIG123', 'Full', '{A}', now() + interval '1 hour');
+insert into retro_private.boards (room_code, ordinal, title, sections)
+  select code, 0, 'Board 1', retro_private.arrange(to_jsonb(sections), 'columns') from retro_private.rooms;
 insert into retro_private.members (room_code, display_name)
   select 'BIG123', 'Guest' from generate_series(1, 249);
 insert into retro_private.members (room_code, token, display_name, is_host)
 values ('BIG123', '11111111-1111-1111-1111-111111111111', 'Host', true),
        ('OLD123', '22222222-2222-2222-2222-222222222222', 'Host', true);
-insert into retro_private.notes (room_code, id, author, section_index, color, message)
-  select 'BIG123', gen_random_uuid(), '11111111-1111-1111-1111-111111111111',
+insert into retro_private.notes (room_code, board_id, id, author, section_index, color, message)
+  select 'BIG123', (select id from retro_private.boards where room_code = 'BIG123'), gen_random_uuid(), '11111111-1111-1111-1111-111111111111',
          0, 'yellow', 'A' from generate_series(1, 500);
 
 set local role anon;
@@ -97,11 +99,11 @@ begin
   perform pg_temp.expect_error('add', guest || post || jsonb_build_object('message',repeat('x',241)));
   board := public.board_request('add', guest || post);
   assert board->'revision' = '4';
-  assert board->'notes'->0 = post || '{"mine":true,"name":"Alex"}';
+  assert board->'notes'->0 = post || jsonb_build_object('boardId', board->'boards'->0->'id') || '{"mine":true,"name":"Alex"}';
   assert public.board_request('add', guest || post) = board;
   assert public.board_request('read', host || '{"revision":4}') = '{"unchanged":true}';
   board := public.board_request('read', host);
-  assert board->'notes'->0 = post || '{"mine":false,"name":"Alex"}';
+  assert board->'notes'->0 = post || jsonb_build_object('boardId', board->'boards'->0->'id') || '{"mine":false,"name":"Alex"}';
   assert position((host->>'token') in board::text) = 0;
   assert position((guest->>'token') in board::text) = 0;
   assert public.board_request('read', other_room)->'notes' = '[]';
@@ -137,12 +139,144 @@ begin
 end;
 $$;
 
+-- Exercise all canvas operations as the public API role, including cross-room
+-- access attempts and accidental requests from pre-canvas browser tabs.
+do $$
+declare
+  session_spec jsonb := '{"name":"Host","title":"Review","sections":["A","B","C"],"layout":"grid"}';
+  next_board jsonb := jsonb_build_object('id', gen_random_uuid(), 'title','Round two',
+    'sections', jsonb_build_array('A'), 'layout','rows');
+  host jsonb;
+  guest jsonb;
+  other_room jsonb;
+  first_board jsonb;
+  second_board jsonb;
+  snapshot jsonb;
+  note jsonb := jsonb_build_object('id',gen_random_uuid(),'section',0,'color','yellow','message','Hi');
+  placement jsonb := '{"x":-50.5,"y":103,"width":431}';
+  upload jsonb := jsonb_build_object('id',gen_random_uuid(),'ratio',1.2,'alt','Park',
+    'data',encode(decode('ffd8ffe000104a46494600010100000100010000ffd9','hex'),'base64'));
+  photo jsonb;
+  invalid jsonb;
+  op text;
+begin
+  perform set_config('request.method', '', true);
+  host := public.board_request('create', session_spec);
+  snapshot := host->'board';
+  assert snapshot->'focusVersion' = '0';
+  assert snapshot->'focusBoardId' = snapshot #> '{boards,0,id}';
+  first_board := jsonb_build_object('boardId', snapshot->'focusBoardId');
+  assert snapshot #> '{boards,0,sections}' = '[
+    {"title":"A","x":0,"y":0,"width":560},{"title":"B","x":588,"y":0,"width":560},
+    {"title":"C","x":0,"y":396,"width":560}]';
+  host := host - 'board';
+  guest := public.board_request('join', host || '{"name":"Guest"}') - 'board';
+  other_room := public.board_request('create', session_spec) - 'board';
+  perform pg_temp.expect_error('create', session_spec || '{"layout":"unknown"}');
+  perform pg_temp.expect_error('newBoard', host || next_board || '{"id":null}');
+  perform pg_temp.expect_error('newBoard', host || next_board || '{"sections":[]}');
+  perform pg_temp.expect_error('newBoard', host || next_board || '{"layout":"unknown"}');
+  perform pg_temp.expect_error('newBoard', host || next_board || jsonb_build_object('title',repeat('x',51)));
+  perform pg_temp.expect_error('newBoard', guest || next_board);
+
+  snapshot := public.board_request('newBoard', host || next_board);
+  assert jsonb_array_length(snapshot->'boards') = 2;
+  assert snapshot->'focusBoardId' = next_board->'id' and snapshot->'focusVersion' = '1';
+  assert snapshot #> '{boards,1,sections,0}' = '{"title":"A","x":0,"y":0,"width":1360}';
+  assert public.board_request('newBoard', host || next_board) = snapshot;
+  second_board := jsonb_build_object('boardId',next_board->'id');
+  perform pg_temp.expect_error('focus', other_room || second_board);
+  snapshot := public.board_request('focus', host || second_board);
+  assert snapshot->'focusVersion' = '2' and snapshot->'revision' = '4';
+  assert public.board_request('read', guest || '{"revision":4}') = '{"unchanged":true}';
+  snapshot := public.board_request('focus', host || first_board);
+  assert snapshot->'focusVersion' = '3' and snapshot->'focusBoardId' = first_board->'boardId';
+  assert public.board_request('join', host || '{"name":"Late"}') #> '{board,focusBoardId}' = first_board->'boardId';
+
+  snapshot := public.board_request('renameBoard', host || second_board || '{"title":"Ideas"}');
+  assert snapshot #>> '{boards,1,title}' = 'Ideas';
+  snapshot := public.board_request('renameSection', host || first_board || '{"section":1,"title":"Changed"}');
+  assert snapshot->'sections' = '["A","Changed","C"]';
+  snapshot := public.board_request('addSection', host || first_board || placement || '{"title":"D"}');
+  assert snapshot->'sections' = '["A","Changed","C","D"]';
+  assert snapshot #> '{boards,0,sections,3}' = placement || '{"title":"D"}';
+  snapshot := public.board_request('layout', host || first_board || '{"layout":"columns"}');
+  assert snapshot #> '{boards,0,sections,1}' = '{"title":"Changed","x":460,"y":0,"width":432}';
+  snapshot := public.board_request('position', host || first_board || placement || '{"section":2}');
+  assert snapshot #> '{boards,0,sections,2}' = placement || '{"title":"C"}';
+  for invalid in select value from jsonb_array_elements('[
+    {"section":5},{"section":"1"},{"imageId":null},{"x":1000001},{"y":-1000001},
+    {"x":"1"},{"y":null},{"width":22},{"width":280.5},{"width":1601}
+  ]') loop
+    perform pg_temp.expect_error('position', host || first_board || placement || '{"section":1}' || invalid);
+  end loop;
+  perform pg_temp.expect_error('position', host || first_board || placement);
+  perform pg_temp.expect_error('add', guest || second_board || note || '{"section":1}');
+  perform pg_temp.expect_error('add', other_room || second_board || note);
+  perform public.board_request('add', guest || second_board || note);
+  snapshot := public.board_request('add', guest || note || jsonb_build_object('id',gen_random_uuid()));
+  assert snapshot #> '{notes,0,boardId}' = next_board->'id';
+  assert snapshot #> '{notes,1,boardId}' = first_board->'boardId';
+  perform set_config('request.method', 'POST', true);
+  assert jsonb_array_length(public.board_request('read', guest)->'notes') = 1;
+  assert jsonb_array_length(public.board_request('read', guest || '{"clientVersion":2}')->'notes') = 2;
+  perform set_config('request.method', '', true);
+
+  upload := upload || second_board || placement;
+  photo := jsonb_build_object('imageId', upload->'id');
+  for invalid in select value from jsonb_array_elements('[
+    {"ratio":0.09},{"ratio":11},{"ratio":"1"},{"alt":null},{"width":99},{"width":1801},
+    {"data":false},{"data":"!!invalid"},{"data":"aGVsbG8="}
+  ]') loop
+    perform pg_temp.expect_error('addImage', host || upload || invalid);
+  end loop;
+  perform pg_temp.expect_error('addImage', host || upload || jsonb_build_object('data',repeat('a',900001)));
+  perform pg_temp.expect_error('addImage', guest || upload);
+  snapshot := public.board_request('addImage', host || upload);
+  assert position((upload->>'data') in snapshot::text) = 0;
+  assert snapshot #> '{boards,1,images,0}' = upload - 'data' - 'boardId';
+  assert public.board_request('image', guest || second_board || photo) = jsonb_build_object('data',upload->'data');
+  perform pg_temp.expect_error('image', other_room || second_board || photo);
+  assert public.board_request('image', (guest - 'token') || second_board || photo)->>'code' = 'P0002';
+  perform pg_temp.expect_error('image', guest || first_board || photo);
+  perform pg_temp.expect_error('removeImage', host || first_board || photo);
+
+  foreach op in array array['focus','renameBoard','renameSection','addSection','position','layout','removeImage'] loop
+    perform pg_temp.expect_error(op, guest || second_board || placement ||
+      '{"title":"Guess","section":0,"layout":"rows"}' || photo);
+  end loop;
+  snapshot := public.board_request('position', host || second_board || photo || placement || '{"width":1200}');
+  assert snapshot #> '{boards,1,images,0,width}' = '1200';
+  assert public.board_request('image', guest || second_board || photo)->'data' = upload->'data';
+  snapshot := public.board_request('removeImage', host || second_board || photo);
+  assert snapshot #> '{boards,1,images}' = '[]';
+  perform pg_temp.expect_error('image', guest || second_board || photo);
+
+  for i in 1..20 loop
+    perform public.board_request('addImage', host || upload || jsonb_build_object('id',gen_random_uuid()));
+  end loop;
+  perform pg_temp.expect_error('addImage', host || upload);
+  for i in 2..8 loop
+    perform public.board_request('addSection', host || second_board || placement || '{"title":"Another"}');
+  end loop;
+  perform pg_temp.expect_error('addSection', host || second_board || placement || '{"title":"Too many"}');
+  for i in 3..12 loop
+    perform public.board_request('newBoard', host || next_board || jsonb_build_object('id',gen_random_uuid()));
+  end loop;
+  perform pg_temp.expect_error('newBoard', host || next_board || jsonb_build_object('id',gen_random_uuid()));
+  perform public.board_request('end', host);
+  perform public.board_request('end', other_room);
+end;
+$$;
+
 reset role;
 do $$
 begin
   assert (select count(*) from retro_private.rooms) = 1; -- only BIG123
   assert (select count(*) from retro_private.members) = 250;
   assert (select count(*) from retro_private.notes) = 500;
+  assert (select count(*) from retro_private.boards) = 1;
+  assert not exists (select from retro_private.images);
 end;
 $$;
 rollback;

@@ -1,6 +1,19 @@
 export const colors = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange'] as const
 export type Color = (typeof colors)[number]
+export type Layout = 'columns' | 'rows' | 'grid'
+export type Placement = { x: number; y: number; width: number }
+export type BoardSection = Placement & { title: string }
+export type BoardImage = Placement & { id: string; alt: string; ratio: number }
+
+export interface CanvasBoard {
+  id: string
+  title: string
+  sections: BoardSection[]
+  images: BoardImage[]
+}
+
 export interface Note {
+  boardId: string
   id: string
   message: string
   section: number
@@ -12,7 +25,9 @@ export interface Note {
 export interface Board {
   code: string
   title: string
-  sections: string[]
+  boards: CanvasBoard[]
+  focusBoardId: string
+  focusVersion: number
   locked: boolean
   host: boolean
   name: string
@@ -31,8 +46,18 @@ export interface Entrance extends Access {
   board: Board
 }
 
+export type Target = { section: number } | { imageId: string }
 export type Change =
-  | { action: 'add'; id: string; section: number; color: Color; message: string }
+  | { action: 'newBoard'; id: string; title: string; sections: string[]; layout: Layout }
+  | { action: 'renameBoard'; boardId: string; title: string }
+  | { action: 'focus'; boardId: string }
+  | { action: 'layout'; boardId: string; layout: Layout }
+  | ({ action: 'addSection'; boardId: string; title: string } & Placement)
+  | { action: 'renameSection'; boardId: string; section: number; title: string }
+  | ({ action: 'position'; boardId: string } & Target & Placement)
+  | ({ action: 'addImage'; boardId: string; data: string } & BoardImage)
+  | { action: 'removeImage'; boardId: string; imageId: string }
+  | { action: 'add'; boardId: string; id: string; section: number; color: Color; message: string }
   | { action: 'edit'; id: string; color: Color; message: string }
   | { action: 'remove'; id: string }
   | { action: 'lock'; locked: boolean }
@@ -54,7 +79,7 @@ async function request<T>(action: string, payload: object): Promise<T> {
     const response = await fetch(url ? url + '/rest/v1/rpc/board_request' : '/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(url ? { apikey: key } : {}) },
-      body: JSON.stringify({ action, payload }),
+      body: JSON.stringify({ action, payload: { ...payload, clientVersion: 2 } }),
       signal: AbortSignal.timeout(12000),
       cache: 'no-store',
       credentials: 'omit',
@@ -73,11 +98,13 @@ async function request<T>(action: string, payload: object): Promise<T> {
   }
 }
 
-export const createRoom = (name: string, title: string, sections: string[]) =>
-  request<Entrance>('create', { name, title, sections })
+export const createRoom = (name: string, title: string, sections: string[], layout: Layout) =>
+  request<Entrance>('create', { name, title, sections, layout })
 export const joinRoom = (name: string, code: string) => request<Entrance>('join', { name, code })
 export const readRoom = (access: Access, revision?: number) =>
   request<Board | { unchanged: true }>('read', { ...access, revision })
+export const getImage = (access: Access, boardId: string, imageId: string) =>
+  request<{ data: string }>('image', { ...access, boardId, imageId })
 export const changeRoom = (access: Access, { action, ...data }: Change) =>
   request<Board | { ended: true }>(action, { ...access, ...data })
 

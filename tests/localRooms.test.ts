@@ -30,7 +30,7 @@ test('local room server shares a board between a host and a guest', async t => {
   assert.equal((await fetch(url)).status, 405)
   assert.equal((await fetch(url, { method: 'POST', body: '{}' })).status, 415)
   assert.equal((await post('{')).status, 400)
-  assert.equal((await post('x'.repeat(20000))).status, 413)
+  assert.equal((await post('x'.repeat(921_000))).status, 413)
   const host = await request('create', {
     name: 'Alex', title: 'Science day', sections: ['Highlights', 'Questions'],
   })
@@ -40,7 +40,7 @@ test('local room server shares a board between a host and a guest', async t => {
   const guest = await request('join', { code, name: 'Sam' })
   assert.equal(guest.board.host, false)
   assert.notEqual(guest.token, host.token)
-  const note = { id: randomUUID(), section: 0, message: 'The volcano!', color: 'yellow' }
+  const note = { boardId: host.board.boards[0].id, id: randomUUID(), section: 0, message: 'The volcano!', color: 'yellow' }
   const added = await request('add', { code, token: guest.token, ...note })
   assert.deepEqual(added.notes, [{ ...note, name: 'Sam', mine: true }])
   const board = await request('read', { code, token: host.token })

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Hash, Plus, UserRound, X } from 'lucide-react'
-import { createRoom, joinRoom, type Entrance } from './rooms'
+import { ArrowLeft, ArrowRight, Hash, Plus, UserRound } from 'lucide-react'
+import { createRoom, joinRoom, type Entrance, type Layout } from './rooms'
+import { SectionFields } from './BoardSetup'
 import friends from '/friends.svg'
 
 function Welcome() {
@@ -36,6 +37,7 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
   const [name, setName] = useState('')
   const [title, setTitle] = useState('')
   const [sections, setSections] = useState(['What went well?', 'What could be better?', 'New ideas'])
+  const [layout, setLayout] = useState<Layout>('columns')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -50,7 +52,7 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
     setBusy(true)
     try {
       const result = creating
-        ? await createRoom(name.trim(), title.trim(), sections.map(s => s.trim()))
+        ? await createRoom(name.trim(), title.trim(), sections.map(s => s.trim()), layout)
         : await joinRoom(name.trim(), code)
       enter(result)
     } catch (err) {
@@ -77,17 +79,7 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
         </label>}
         <NameField name={name} onChange={setName} />
         {creating && <>
-          <fieldset className="section-list">
-            <legend>Board sections <small>{sections.length} / 8</small></legend>
-            {sections.map((section, i) => <div className="section-field" key={i}>
-              <span className="section-number">{i + 1}</span>
-              <input value={section} aria-label={'Section ' + (i + 1)} placeholder="Section title" required maxLength={40}
-                onChange={e => setSections(sections.map((s, index) => index === i ? e.target.value : s))} />
-              <button className="icon-button" type="button" aria-label={'Remove section ' + (i + 1)} disabled={sections.length === 1}
-                onClick={() => setSections(sections.filter((_, index) => index !== i))}><X size={18} /></button>
-            </div>)}
-            {sections.length < 8 && <button className="text-button" type="button" onClick={() => setSections([...sections, ''])}><Plus size={19} /> Add section</button>}
-          </fieldset>
+          <SectionFields {...{ sections, setSections, layout, setLayout }} />
           <p className="form-hint">Share the code with your group after you start. This session will last up to 24 hours.</p>
         </>}
         {error && <p className="error" role="alert">{error}</p>}

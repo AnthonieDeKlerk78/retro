@@ -2,10 +2,15 @@ import { useState, type FormEvent } from 'react'
 import { Check, Copy, Download, DoorOpen, LockKeyhole, LockKeyholeOpen, Pencil, Trash2, UserRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Modal } from './ui'
-import { colors, noteId, type Board, type Change, type Note } from './rooms'
+import { colors, noteId, type Board, type Change, type Note, type Access, type CanvasBoard, type Placement } from './rooms'
+import { BoardSetup, type SetupDialog } from './BoardSetup'
+import { BoardPhoto, ImageUpload } from './BoardImages'
 import { downloadBoard } from './markdown'
 
 export type Dialog =
+  | SetupDialog
+  | { type: 'addImage'; placement: Placement; file?: File }
+  | { type: 'photo' | 'removeImage'; imageId: string }
   | { type: 'share' | 'settings' | 'leave' | 'end' }
   | { type: 'write'; section: number; note?: Note }
   | { type: 'read' | 'remove'; note: Note }
@@ -14,6 +19,8 @@ interface Props {
   dialog: Dialog
   open: (dialog: Dialog | null) => void
   board: Board
+  current: CanvasBoard
+  access: Access
   busy: boolean
   error: string
   leave: () => void
@@ -44,7 +51,7 @@ function Invite({ code, onClose }: { code: string; onClose: () => void }) {
   </Modal>
 }
 
-function Composer({ board, dialog, onClose, save, busy, error }: Omit<Props, 'dialog' | 'open' | 'leave' | 'presenting'> & {
+function Composer({ current, dialog, onClose, save, busy, error }: Omit<Props, 'dialog' | 'open' | 'leave' | 'presenting' | 'board' | 'access'> & {
   dialog: Extract<Dialog, { type: 'write' }>; onClose: () => void
 }) {
   const { note } = dialog
@@ -57,14 +64,14 @@ function Composer({ board, dialog, onClose, save, busy, error }: Omit<Props, 'di
     e.preventDefault()
     if (!message.trim() || busy) return
     const data = { id, message: message.trim(), color }
-    save(note ? { action: 'edit', ...data } : { action: 'add', ...data, section })
+    save(note ? { action: 'edit', ...data } : { action: 'add', boardId: current.id, ...data, section })
   }
 
   return <Modal title={note ? 'Edit note' : 'Add a note'} onClose={onClose} className="composer">
     <form onSubmit={post}>
       <label className="field">Section
         <select value={section} disabled={!!note} onChange={e => setSection(Number(e.target.value))}>
-          {board.sections.map((s, i) => <option key={i} value={i}>{s}</option>)}
+          {current.sections.map((s, i) => <option key={i} value={i}>{s.title}</option>)}
         </select>
       </label>
       <fieldset className="swatches"><legend>Note color</legend>
@@ -82,12 +89,39 @@ function Composer({ board, dialog, onClose, save, busy, error }: Omit<Props, 'di
   </Modal>
 }
 
-export function RoomDialogs({ dialog, board, open, busy, save, error, leave, presenting }: Props) {
+export function RoomDialogs({ dialog, board, current, access, open, busy, save, error, leave, presenting }: Props) {
   const close = () => { if (!busy) open(null) }
   const warning = error && <p role="alert" className="error">{error}</p>
   const { host, locked } = board
   if (dialog.type === 'share') return <Invite code={board.code} onClose={close} />
-  if (dialog.type === 'write') return <Composer {...{board, dialog, save, busy, error}} onClose={close} />
+  if (dialog.type === 'write') return <Composer {...{current, dialog, save, busy, error}} onClose={close} />
+  if (dialog.type === 'newBoard' || dialog.type === 'renameBoard' || dialog.type === 'layout' ||
+      dialog.type === 'addSection' || dialog.type === 'renameSection') {
+    return <BoardSetup {...{ current, dialog, save, busy, error }} onClose={close} />
+  }
+  if (dialog.type === 'addImage') {
+    return <ImageUpload onClose={close} file={dialog.file} {...{ busy, error }} onAdd={image =>
+      save({ action: 'addImage', boardId: current.id, ...dialog.placement, ...image,
+        width: Math.max(120, Math.min(dialog.placement.width, Math.round(480 * image.ratio))) })} />
+  }
+  if (dialog.type === 'photo' || dialog.type === 'removeImage') {
+    const image = current.images.find(item => item.id === dialog.imageId)
+    if (!image) return <Modal title="Image removed" onClose={close}><p>This image is no longer on the board.</p></Modal>
+    if (dialog.type === 'photo') return <Modal title={image.alt} onClose={close} className="view-photo">
+      <BoardPhoto access={access} boardId={current.id} image={image} />
+      {host && !presenting && <button className="text-button danger-text" onClick={() => open({ type: 'removeImage', imageId: image.id })}>
+        <Trash2 size={17} />Remove image</button>}
+    </Modal>
+    return <Modal title="Remove image?" onClose={close}>
+      <p>This image will be removed from the board for everyone.</p>
+      {warning}
+      <div className="confirm-actions">
+        <button className="button secondary" disabled={busy} onClick={close}>Cancel</button>
+        <button className="button danger" disabled={busy}
+          onClick={() => save({ action: 'removeImage', boardId: current.id, imageId: image.id })}>Remove</button>
+      </div>
+    </Modal>
+  }
   if (dialog.type === 'settings') {
     return <Modal title="Session menu" onClose={close}>
       <div className="identity"><UserRound size={18} /><b>{board.name}</b>{host && <span>Host</span>}</div>
@@ -109,7 +143,7 @@ export function RoomDialogs({ dialog, board, open, busy, save, error, leave, pre
   if (dialog.type === 'read') {
     const note = board.notes.find(n => n.id === dialog.note.id)
     if (!note) return <Modal title="Note removed" onClose={close}><p>This note is no longer on the board.</p></Modal>
-    return <Modal title={board.sections[note.section]} onClose={close} className="read-note">
+    return <Modal title={current.sections[note.section].title} onClose={close} className="read-note">
       <div className={'sticky ' + note.color}>
         <div className="message" dir="auto">{note.message}</div>
         <div className="author" dir="auto">{note.name}</div>
@@ -123,7 +157,7 @@ export function RoomDialogs({ dialog, board, open, busy, save, error, leave, pre
   const ending = dialog.type === 'end'
   const leaving = dialog.type === 'leave'
   return <Modal title={ending ? 'End this session?' : leaving ? 'Leave this session?' : 'Remove this note?'} onClose={close}>
-    <p className="confirm-text">{ending ? 'This will close the board for everyone and delete all the notes. Download a copy first if you want to keep them.'
+    <p className="confirm-text">{ending ? 'This will delete all boards, notes, and images for everyone. Download the notes first if you want a copy. Markdown includes image descriptions only.'
       : leaving ? (host ? 'Return as host from this tab. Keep the tab open to keep your host controls.' : 'Your notes will stay on the board. If you rejoin, you won’t be able to edit them.')
       : 'Everyone will lose access to this note. This can’t be undone.'}</p>
     {ending && <button className="text-button" onClick={() => downloadBoard(board)}><Download size={17} />Download Markdown</button>}

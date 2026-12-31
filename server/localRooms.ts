@@ -43,7 +43,7 @@ function install(server: ViteDevServer | PreviewServer) {
       let size = 0
       for await (const chunk of req.iterator({ destroyOnReturn: false })) {
         size += chunk.length
-        if (size > 16384) {
+        if (size > 920_000) {
           req.resume()
           return send(413, { message: 'Request is too large.' })
         }

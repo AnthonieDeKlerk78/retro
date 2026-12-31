@@ -17,15 +17,21 @@ function count(n: number) {
 
 export function boardMarkdown(board: Board): string {
   const blocks = ['# ' + label(board.title), count(board.notes.length)]
-  board.sections.forEach((section, i) => {
-    const notes = board.notes.filter(note => note.section === i)
-    blocks.push(`## ${label(section)} (${count(notes.length)})`)
-    for (const note of notes) {
-      blocks.push(`**${labels[note.color]} · ${label(note.name)}**`)
-      // Four spaces make a literal Markdown block, even for embedded fences or HTML.
-      blocks.push(note.message.split(/\r\n?|\n/).map(line => '    ' + line).join('\n'))
-    }
-  })
+  for (const page of board.boards) {
+    const grouped = board.boards.length > 1
+    if (grouped || page.title !== 'Board 1') blocks.push('## ' + label(page.title))
+    for (const image of page.images) blocks.push('**Image** · ' + label(image.alt))
+    const heading = grouped || page.title !== 'Board 1' ? '### ' : '## '
+    page.sections.forEach(({ title }, i) => {
+      const notes = board.notes.filter(note => note.boardId === page.id && note.section === i)
+      blocks.push(heading + label(title) + ' (' + count(notes.length) + ')')
+      for (const note of notes) {
+        blocks.push('**' + labels[note.color] + ' · ' + label(note.name) + '**')
+        // Use a literal Markdown block even for embedded fences or HTML.
+        blocks.push(note.message.split(/\r\n?|\n/).map(line => '    ' + line).join('\n'))
+      }
+    })
+  }
   return blocks.join('\n\n') + '\n'
 }
 
