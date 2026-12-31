@@ -260,6 +260,9 @@ begin
     perform public.board_request('addSection', host || second_board || placement || '{"title":"Another"}');
   end loop;
   perform pg_temp.expect_error('addSection', host || second_board || placement || '{"title":"Too many"}');
+  snapshot := public.board_request('layout', host || second_board || '{"layout":"rows"}');
+  assert snapshot #> '{boards,1,sections,1,y}' = '224';
+  assert snapshot #> '{boards,1,sections,2,y}' = '448';
   for i in 3..12 loop
     perform public.board_request('newBoard', host || next_board || jsonb_build_object('id',gen_random_uuid()));
   end loop;
