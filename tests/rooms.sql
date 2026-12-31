@@ -272,6 +272,121 @@ begin
 end;
 $$;
 
+-- Board appearance, per-member note permissions, and cursor topic isolation.
+do $$
+declare
+  setup jsonb := '{"name":"Host","title":"Team","sections":["A","B"],"mode":"fixed","theme":"ocean"}';
+  host jsonb;
+  guest jsonb;
+  peer jsonb;
+  first_board jsonb;
+  other_board jsonb := jsonb_build_object('boardId', gen_random_uuid());
+  topic uuid;
+  snapshot jsonb;
+  upload jsonb := jsonb_build_object('id',gen_random_uuid(),'ratio',1.2,'alt','Park',
+    'x',0,'y',0,'width',720,
+    'data',encode(decode('ffd8ffe000104a46494600010100000100010000ffd9','hex'),'base64'));
+  background jsonb := jsonb_build_object('backgroundId', upload->'id');
+  settings jsonb := '{"mode":"fixed","theme":"cork"}';
+  note jsonb := jsonb_build_object('id',gen_random_uuid(),'section',1,'color','pink','message','Try it');
+  style jsonb := '{"font":"hand","paper":"lines","trim":"pin","sticker":"🌈"}';
+  location jsonb := jsonb_build_object('id', note->'id', 'left', 0, 'top', 1);
+  invalid jsonb;
+begin
+  perform set_config('request.method', 'POST', true);
+  perform pg_temp.expect_error('create', setup || '{"theme":null}');
+  perform pg_temp.expect_error('create', setup || '{"mode":"grid"}');
+  host := public.board_request('create', setup);
+  snapshot := host->'board';
+  host := (host - 'board') || '{"clientVersion":2}';
+  first_board := jsonb_build_object('boardId', snapshot #> '{boards,0,id}');
+  topic := (snapshot #>> '{boards,0,cursorChannel}')::uuid;
+  assert topic <> (first_board->>'boardId')::uuid;
+  assert snapshot #> '{boards,0}' @> '{"mode":"fixed","theme":"ocean","backgroundId":null}';
+  snapshot := public.board_request('read', host - 'token');
+  assert snapshot->>'code' = 'P0002' and position(topic::text in snapshot::text) = 0;
+  guest := public.board_request('join', jsonb_build_object('code', host->'code','name','Guest'));
+  assert (guest #>> '{board,boards,0,cursorChannel}')::uuid = topic;
+  guest := (guest - 'board') || '{"clientVersion":2}';
+  peer := public.board_request('join', jsonb_build_object('code', host->'code','name','Other')) - 'board';
+
+  snapshot := public.board_request('newBoard', host || (setup - 'theme' - 'mode') ||
+    jsonb_build_object('id',other_board->'boardId','layout','columns'));
+  assert snapshot #> '{boards,1}' @> '{"mode":"canvas","theme":"meadow","backgroundId":null}';
+  assert (snapshot #>> '{boards,1,cursorChannel}')::uuid <> topic;
+  assert snapshot #> '{boards,1,cursorChannel}' <> other_board->'boardId';
+  snapshot := public.board_request('newBoard', host || setup ||
+    jsonb_build_object('id',gen_random_uuid(),'layout','rows'));
+  assert snapshot #> '{boards,2}' @> '{"mode":"fixed","theme":"ocean"}';
+  perform pg_temp.expect_error('newBoard', host || setup ||
+    jsonb_build_object('id',gen_random_uuid(),'layout','rows','theme','sea'));
+
+  perform public.board_request('addImage', host || first_board || upload);
+  perform pg_temp.expect_error('setTheme', guest || first_board || settings);
+  perform pg_temp.expect_error('setTheme', host || other_board || settings || background);
+  perform pg_temp.expect_error('setTheme', host || first_board || (settings - 'mode'));
+  perform pg_temp.expect_error('setTheme', host || first_board || settings || '{"theme":"ink"}');
+  snapshot := public.board_request('setTheme', host || first_board || settings || background);
+  assert snapshot #> '{boards,0}' @> (settings || background);
+  snapshot := public.board_request('setTheme', host || first_board || settings);
+  assert snapshot #> '{boards,0,backgroundId}' = 'null'::jsonb;
+  perform public.board_request('setTheme', host || first_board || settings || background);
+  snapshot := public.board_request('setTheme', host || first_board || settings || '{"backgroundId":null}');
+  assert snapshot #> '{boards,0,backgroundId}' = 'null'::jsonb;
+  perform public.board_request('setTheme', host || first_board || settings || background);
+  snapshot := public.board_request('removeImage', host || first_board || jsonb_build_object('imageId',upload->'id'));
+  assert snapshot #> '{boards,0,backgroundId}' = 'null'::jsonb;
+
+  perform pg_temp.expect_error('sectionTheme', guest || first_board || '{"section":1,"theme":"ocean"}');
+  for invalid in select value from jsonb_array_elements('[
+    {"section":-1,"theme":"ocean"},{"section":2,"theme":null},{"section":1,"theme":"sea"},{"section":1}
+  ]') loop
+    perform pg_temp.expect_error('sectionTheme', host || first_board || invalid);
+  end loop;
+  perform public.board_request('sectionTheme', host || first_board || '{"section":1,"theme":"cosmos"}');
+  perform public.board_request('layout', host || first_board || '{"layout":"grid"}');
+  snapshot := public.board_request('position', host || first_board || '{"section":1,"x":0,"y":0,"width":320}');
+  assert snapshot #> '{boards,0,sections,1}' @> '{"title":"B","theme":"cosmos","width":320}';
+  assert not (snapshot #> '{boards,0,sections,0}' ? 'theme');
+  assert (snapshot #>> '{boards,0,cursorChannel}')::uuid = topic;
+  snapshot := public.board_request('sectionTheme', host || first_board || '{"section":1,"theme":null}');
+  assert not (snapshot #> '{boards,0,sections,1}' ? 'theme');
+
+  perform pg_temp.expect_error('add', guest || note || '{"style":null}');
+  perform pg_temp.expect_error('add', guest || note || jsonb_build_object('style',style - 'sticker'));
+  snapshot := public.board_request('add', guest || note || jsonb_build_object('style',style));
+  assert snapshot #> '{notes,0,style}' = style;
+  assert not (snapshot #> '{notes,0}' ?| array['left','top']);
+  for invalid in select value from jsonb_array_elements('[
+    {"font":"script"},{"paper":"web"},{"trim":null},{"sticker":123},{"sticker":"123456789"},{"extra":1}
+  ]') loop
+    perform pg_temp.expect_error('edit', guest || note || jsonb_build_object('style',style || invalid));
+  end loop;
+  snapshot := public.board_request('edit', guest || note || '{"message":"Revised"}');
+  assert snapshot #> '{notes,0,style}' = style;
+  style := '{"font":"mono","paper":"grid","trim":"none","sticker":""}';
+  snapshot := public.board_request('edit', guest || note || '{"message":"Revised"}' || jsonb_build_object('style',style));
+  assert snapshot #> '{notes,0,style}' = style;
+  perform pg_temp.expect_error('place', peer || location);
+  perform pg_temp.expect_error('place', guest || (location - 'top'));
+  for invalid in select value from jsonb_array_elements('[
+    {"left":-0.0000001},{"top":1.0000001},{"left":"0"},{"top":null},{"left":false}
+  ]') loop
+    perform pg_temp.expect_error('place', guest || location || invalid);
+  end loop;
+  snapshot := public.board_request('place', guest || location);
+  assert snapshot #> '{notes,0}' @> location;
+  assert public.board_request('place', guest || location)->'revision' = snapshot->'revision';
+  perform public.board_request('lock', host || '{"locked":true}');
+  perform pg_temp.expect_error('place', guest || location || '{"left":0.25}');
+  snapshot := public.board_request('place', host || location || '{"left":0.25,"top":0.75}');
+  assert snapshot #> '{notes,0}' @> '{"left":0.25,"top":0.75,"section":1,"message":"Revised"}';
+  assert snapshot #> '{notes,0,style}' = style;
+  perform pg_temp.expect_error('edit', host || note);
+  perform public.board_request('end', host);
+end;
+$$;
+
 reset role;
 do $$
 begin

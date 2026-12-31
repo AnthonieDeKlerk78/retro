@@ -13,6 +13,7 @@ test('a phone posts to a live presentation and the host manages the session', as
   await button(host, 'Remove section 3').click()
   await host.getByLabel('Section 1', { exact: true }).fill('Highlights')
   await host.getByLabel('Section 2', { exact: true }).fill('Questions')
+  await button(host, 'Free canvas').click()
   await button(host, 'Start session').click()
   await host.getByRole('button', { name: /Invite to session/ }).click()
   const code = await host.getByRole('dialog').getByText(/^[A-Z0-9]{6}$/).innerText()

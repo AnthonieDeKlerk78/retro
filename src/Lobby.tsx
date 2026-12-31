@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Hash, Plus, UserRound } from 'lucide-react'
-import { createRoom, joinRoom, type Entrance, type Layout } from './rooms'
+import { createRoom, joinRoom, type Entrance, type Layout, type Theme, type BoardMode } from './rooms'
 import { SectionFields } from './BoardSetup'
 import friends from '/friends.svg'
 
@@ -16,7 +16,7 @@ function Welcome() {
         <path d="M7 26 10 6m11 26 17-19m-7 33 18-5" />
       </svg>
     </h1>
-    <p>Share feedback in real time on a colorful<br className="wide-break" /> sticky note board.</p>
+    <p>Decorate a sticky note and share your<br className="wide-break" /> ideas with the group.</p>
     <img alt="" width="555" height="244" src={friends} />
   </div>
 }
@@ -25,7 +25,7 @@ function NameField({ name, onChange }: { name: string; onChange: (name: string) 
   return <label className="field">
     Your name
     <span className="input-wrap"><UserRound />
-      <input value={name} onChange={e => onChange(e.target.value)} maxLength={30} required autoComplete="off" placeholder="Enter your name" />
+      <input value={name} onChange={e => onChange(e.target.value)} maxLength={30} required autoComplete="off" placeholder="Name or nickname" />
     </span>
   </label>
 }
@@ -38,6 +38,8 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
   const [title, setTitle] = useState('')
   const [sections, setSections] = useState(['What went well?', 'What could be better?', 'New ideas'])
   const [layout, setLayout] = useState<Layout>('columns')
+  const [mode, setMode] = useState<BoardMode>('fixed')
+  const [theme, setTheme] = useState<Theme>('meadow')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -52,7 +54,7 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
     setBusy(true)
     try {
       const result = creating
-        ? await createRoom(name.trim(), title.trim(), sections.map(s => s.trim()), layout)
+        ? await createRoom(name.trim(), title.trim(), sections.map(s => s.trim()), layout, mode, theme)
         : await joinRoom(name.trim(), code)
       enter(result)
     } catch (err) {
@@ -79,8 +81,8 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
         </label>}
         <NameField name={name} onChange={setName} />
         {creating && <>
-          <SectionFields {...{ sections, setSections, layout, setLayout }} />
-          <p className="form-hint">Share the code with your group after you start. This session will last up to 24 hours.</p>
+          <SectionFields {...{ sections, setSections, layout, setLayout, mode, setMode, theme, setTheme }} />
+          <p className="form-hint">Share the code after you start. Sessions last up to 24 hours.</p>
         </>}
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="button primary wide" disabled={busy}>

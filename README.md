@@ -6,13 +6,19 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 
 ## Run a session
 
-1. Open **Create a session**, enter your name and title, and choose up to eight sections in columns, rows, or a grid.
-2. Select the room code to show a QR code or copy an invitation. Guests can also open the home page and enter the code and a nickname.
-3. On the canvas, use **Section** to add a question and **Image** to upload a picture. You can also drop an image onto the canvas. Drag the grip or four-way arrow to move an item and drag its lower-right corner to resize it. Focus these handles and use arrow keys for small adjustments. Sections grow with the notes inside them. **Layout** resets the section positions.
-4. Drag the canvas or scroll to pan in any direction. Use a pinch gesture, Ctrl/Command and scroll, or the zoom controls. Select the percentage to reset zoom, or the corners icon to fit the board. **Present** fills the display. A phone starts in **List** view for easy reading and posting. Switch to **Canvas** for the spatial layout.
-5. **New board** creates a separate workspace in the same session and switches everyone to it. Use the tabs to revisit earlier boards. **Bring everyone here** takes the group to your selected board and sets it as the default for new arrivals. Notes in progress still go to their original board.
-6. Guests can add colored notes in any section and edit or remove their own notes. Hosts can remove any note, select a picture to remove it, and pause posting across the whole session.
-7. Use **Download Markdown** in the host menu to keep a copy of the feedback, then **End session** to delete all boards and images.
+1. Choose **Create a session**, enter your name and a title, and add up to eight sections. Pick **Fixed sections** and a theme or **Free canvas** and a starting layout.
+2. Select the room code to display a QR code or copy an invite link. Guests can also type the code and a nickname on the home page. The invitation can include the built-in theme name. Uploaded images and feedback stay out of the link.
+3. Use **Add note** in a section. Choose a color, lettering, paper, sticker and tape or a pin, or try **Shuffle**. Tap a posted note to read the full message. Guests can edit and remove their own notes. Hosts can remove any note or pause posting.
+4. In **Fixed sections**, drag the dotted grip to place your note, or focus it and use the arrow keys. Hosts can arrange anyone's notes. The positions adapt to the available space on each screen. Swipe across sections on a phone. The zoom buttons change the note size. Use **Theme** to change the board for everyone, or the palette on a section to give it a separate theme. Choose **Image**, upload a picture, then open its thumbnail and choose **Use as fixed board background**.
+5. Use the view buttons to switch between **Fixed sections**, **Canvas** and **List** on your own device. Phones start in List on free canvas boards. **Present** fills the display. On the canvas, pan, pinch to zoom or use Ctrl/Command and scroll. Select the percentage to reset zoom or the corners icon to fit. Hosts can drag handles to move and resize sections and pictures. **Layout** resets the section positions.
+6. **New board** creates a separate workspace and switches everyone to it. Use the tabs to revisit earlier boards. **Bring everyone here** takes the group to the selected board and sets it as the default for new arrivals. Notes in progress still go to their original board.
+7. Use **Download Markdown** in the host menu to keep a copy of the feedback, then **End session** to delete the boards, notes and images.
+
+### Live pointers
+
+Move your mouse or tap the board to point something out. People viewing the same board see your name next to a colored pointer. On different layouts it indicates the approximate area in the corresponding section. Idle pointers fade away. The pointer toggle hides other people's pointers on your screen. It does not stop sharing yours.
+
+Pointer messages use Supabase Realtime Broadcast on a random topic per board. Local Vite sessions use a temporary WebSocket relay. The app sends the nickname, ephemeral ID and pointing position without sending room tokens, draft text or keystrokes. The app does not store cursor trails. Like display names, pointer identities are unverified. Anyone who obtains a board's random topic can send and receive its pointer messages. Realtime usage increases with the number of participants and their activity.
 
 ## Access and storage
 
@@ -34,8 +40,8 @@ To connect locally to a hosted backend instead, copy `.env.example` to `.env.loc
 
 ## Check changes
 
-- `npm test` checks the local room server and Markdown output.
-- `npm run test:e2e` runs a desktop and phone flow using installed Google Chrome and a temporary local server.
+- `npm test` checks local rooms, pointer isolation, layout and Markdown output.
+- `npm run test:e2e` runs desktop and phone flows using installed Google Chrome and a temporary local server.
 - `tests/rooms.sh` verifies the database permissions and room rules in an isolated PostgreSQL 17 cluster. Requires PostgreSQL command-line tools.
 - `npm run build` type-checks and builds the static site in `dist/`. `npm run preview` serves it locally.
 

@@ -1,21 +1,28 @@
 import { useEffect, useRef } from 'react'
-import { BringToFront, GalleryVerticalEnd, LayoutList, Pencil, Plus, UsersRound } from 'lucide-react'
+import { BringToFront, GalleryVerticalEnd, LayoutList, Palette, PanelsTopLeft, Pencil, Plus, UsersRound } from 'lucide-react'
 import type { Board, CanvasBoard } from './rooms'
 import type { Dialog } from './RoomDialogs'
+
+const views = [
+  { view: 'fixed', label: 'Fixed sections', icon: PanelsTopLeft },
+  { view: 'canvas', label: 'Canvas', icon: BringToFront },
+  { view: 'list', label: 'List', icon: LayoutList },
+] as const
+export type Surface = (typeof views)[number]['view']
 
 interface Props {
   board: Board
   current: CanvasBoard
   select: (id: string) => void
-  list: boolean
-  toggle: () => void
+  view: Surface
+  setView: (v: Surface) => void
   open: (dialog: Dialog) => void
   focus: () => void
   presenting: boolean
   busy: boolean
 }
 
-export function BoardTabs({ board, current, select, list, toggle, open, focus, presenting, busy }: Props) {
+export function BoardTabs({ board, current, select, view, setView, open, focus, presenting, busy }: Props) {
   const strip = useRef<HTMLElement>(null)
   useEffect(() => {
     strip.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -39,10 +46,14 @@ export function BoardTabs({ board, current, select, list, toggle, open, focus, p
       {board.host && board.boards.length > 1 &&
         <button className="strip-action focus-board" disabled={busy} title="Bring everyone to this board" aria-label="Bring everyone here" onClick={focus}>
           <UsersRound size={18} /><span>Bring everyone here</span></button>}
-      {!presenting && <button className="strip-action view-switch" onClick={toggle}
-        title={list ? 'Canvas view' : 'List view'} aria-label={list ? 'Canvas view' : 'List view'}>
-        {list ? <BringToFront size={18}/> : <LayoutList size={18}/>}<span>{list ? 'Canvas' : 'List'}</span>
-      </button>}
+      {editable && <button className="strip-action theme-button" onClick={() => open({ type: 'theme' })}
+        aria-label="Board theme" title="Board appearance"><Palette size={19}/><span>Theme</span></button>}
+      {!presenting && <div role="group" aria-label="Your view" className="view-options">
+        {views.map(({ view: id, label, icon: Icon }) => <button key={id} onClick={() => setView(id)}
+          title={label + ' view'} aria-pressed={view === id} aria-label={label + ' view'}>
+          <Icon size={18}/><span>{label}</span>
+        </button>)}
+      </div>}
     </div>
   </div>
 }

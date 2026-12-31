@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Columns3, LayoutGrid, Plus, Rows3, X } from 'lucide-react'
+import { ModePicker, ThemePicker } from './ThemePicker'
 import { Modal } from './ui'
-import { noteId, type CanvasBoard, type Change, type Layout, type Placement } from './rooms'
+import { noteId, type CanvasBoard, type BoardMode, type Theme, type Change, type Layout, type Placement } from './rooms'
 
 const layouts = [
   { id: 'columns', icon: Columns3, label: 'Columns' },
@@ -19,7 +20,8 @@ function LayoutPicker({ layout, setLayout }: { layout: Layout; setLayout: (layou
   </fieldset>
 }
 
-export function SectionFields({ sections, setSections, layout, setLayout }: {
+export function SectionFields({ sections, setSections, layout, setLayout, mode, setMode, theme, setTheme }: {
+  mode: BoardMode; setMode: (mode: BoardMode) => void; theme: Theme; setTheme: (theme: Theme) => void
   sections: string[]; setSections: (sections: string[]) => void
   layout: Layout; setLayout: (layout: Layout) => void
 }) {
@@ -35,7 +37,10 @@ export function SectionFields({ sections, setSections, layout, setLayout }: {
       </div>)}
       {sections.length < 8 && <button className="text-button" type="button" onClick={() => setSections([...sections, ''])}><Plus size={19} /> Add section</button>}
     </fieldset>
-    <LayoutPicker layout={layout} setLayout={setLayout} />
+    <div className="board-options">
+      <ModePicker {...{ mode, setMode }} />
+      {mode === 'fixed' ? <ThemePicker {...{ theme, setTheme }} /> : <LayoutPicker layout={layout} setLayout={setLayout} />}
+    </div>
   </>
 }
 
@@ -59,6 +64,8 @@ export function BoardSetup({ current, dialog, onClose, save, busy, error }: {
     : dialog.type === 'renameSection' ? current.sections[dialog.section].title : '')
   const [sections, setSections] = useState(['Highlights', 'Questions'])
   const [layout, setLayout] = useState<Layout>('columns')
+  const [mode, setMode] = useState(current.mode)
+  const [theme, setTheme] = useState(current.theme)
   const [id] = useState(noteId)
   const boardId = current.id
 
@@ -67,7 +74,7 @@ export function BoardSetup({ current, dialog, onClose, save, busy, error }: {
     if (busy) return
     const value = title.trim()
     switch (dialog.type) {
-      case 'newBoard': return save({ action: 'newBoard', id, title: value, sections: sections.map(s => s.trim()), layout })
+      case 'newBoard': return save({ action: 'newBoard', id, title: value, sections: sections.map(s => s.trim()), layout, mode, theme })
       case 'layout': return save({ action: 'layout', boardId, layout })
       case 'renameBoard': return save({ action: 'renameBoard', boardId, title: value })
       case 'renameSection': return save({ action: 'renameSection', boardId, section: dialog.section, title: value })
@@ -86,7 +93,7 @@ export function BoardSetup({ current, dialog, onClose, save, busy, error }: {
           required maxLength={isSection ? 40 : 50} onChange={e => setTitle(e.target.value)} />
       </label>}
       {dialog.type === 'newBoard' && <>
-        <SectionFields {...{ sections, setSections, layout, setLayout }} />
+        <SectionFields {...{ sections, setSections, layout, setLayout, mode, setMode, theme, setTheme }} />
         <p className="hint">Everyone in this session will switch to the new board. You can return to earlier boards at any time.</p>
       </>}
       {error && <p className="error" role="alert">{error}</p>}

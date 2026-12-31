@@ -1,17 +1,17 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowDownRight, Expand, GripVertical, ImagePlus, LayoutGrid, Maximize, Minus, Move, PanelsTopLeft, Pencil, Plus, StickyNote } from 'lucide-react'
 import { colors, type Access, type Board, type CanvasBoard, type Change, type Placement, type Target } from './rooms'
+import { NotePaper } from './CreativeNote'
 import { BoardPhoto } from './BoardImages'
 import type { Dialog } from './RoomDialogs'
 import { bounds, coordinate, freeSpace, objects, type Rect } from './geometry'
 import { useCanvasView } from './useCanvasView'
 
-interface Props {
+export interface BoardProps {
   board: Board
   access: Access
   current: CanvasBoard
   presenting: boolean
-  list: boolean
   busy: boolean
   open: (dialog: Dialog) => void
   save: (change: Change) => Promise<void>
@@ -36,7 +36,7 @@ function placement(drag: Pick<Drag, 'origin' | 'target' | 'resize'>, dx: number,
   return { x, y, width: w }
 }
 
-export function BoardCanvas({ board, access, current, presenting, list, busy, open, save }: Props) {
+export function BoardCanvas({ board, access, current, presenting, list, busy, open, save }: BoardProps & { list: boolean }) {
   const stage = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const [preview, setPreview] = useState<{ key: string; box: Placement }>()
@@ -128,7 +128,7 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
   const dot = scale * 24 * (scale < .25 ? 4 : scale < .55 ? 2 : 1)
   return <>
     <div className={list ? 'board-list' : 'board-frame'} ref={camera.frame}
-      data-canvas={list ? undefined : true}
+      data-surface={list ? 'list' : 'canvas'} data-canvas={list ? undefined : true}
       style={list ? undefined : { backgroundSize: dot + 'px ' + dot + 'px', backgroundPosition: x + 'px ' + y + 'px' }}
       {...(list ? {} : camera.gestures)}
       onDragOver={e => e.preventDefault()}
@@ -154,8 +154,7 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
             {!notes.length && <p className="empty">{mayPost ? 'Be the first to add a note!' : 'No notes yet'}</p>}
             <div className="notes">
               {notes.map(note => <button key={note.id} className={'sticky ' + note.color} onClick={() => open({ type: 'read', note })}>
-                <span className="message" dir="auto">{note.message}</span>
-                <span className="author" dir="auto">{note.name}{note.mine && !presenting && <span> (you)</span>}</span>
+                <NotePaper note={note} presenting={presenting} />
               </button>)}
             </div>
             {editable && handles(key, { section: i }, rect, true)}

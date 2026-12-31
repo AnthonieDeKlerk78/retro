@@ -23,7 +23,7 @@ test('zoom keeps the point under the cursor fixed', () => {
 
 test('new feedback pushes later rows down without changing the saved layout', () => {
   const board = {
-    id: 'a', title: 'Class', images: [],
+    id: 'a', title: 'Class', images: [], mode: 'canvas' as const, theme: 'meadow' as const, cursorChannel: 'test',
     sections: [0,224,448].map(y => ({ x: 0, y, width: 1360, title: 'Row' })),
   }
   assert.deepEqual(objects(board, [450, 190, 190]).sections.map(s => s.y), [0, 474, 688])

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Header, Help } from './ui'
 import { Lobby } from './Lobby'
 import { Room } from './Room'
-import type { Entrance } from './rooms'
+import { themes, type Entrance } from './rooms'
 
 const prefix = 'stickies:'
 const hostKey = prefix + 'host'
@@ -21,7 +21,8 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [help, setHelp] = useState(false)
   const [current, setCurrent] = useState<Entrance>()
-  const route = /^#(join|room)=([a-z0-9]{6})$/i.exec(hash)
+  const route = /^#(join|room)=([a-z0-9]{6})(?:&theme=([a-z]+))?$/i.exec(hash)
+  const theme = themes.find(t => t === route?.[3]) ?? 'meadow'
   const code = route?.[2].toUpperCase() || ''
   const token = current?.code === code ? current.token : saved(prefix + code)
 
@@ -61,7 +62,7 @@ export default function App() {
     return <Room key={code} access={{ code, token }} initial={current?.code === code ? current.board : undefined} exit={exit} />
   }
 
-  return <div className="home">
+  return <div className={hash === '#create' ? 'home' : 'home scene ' + theme}>
     <Header onHelp={() => setHelp(true)} />
     <Lobby key={code} creating={hash === '#create'} initialCode={code} enter={enter} notice={notice} resume={saved(hostKey)} />
     {help && <Help onClose={() => setHelp(false)} />}

@@ -1,14 +1,17 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Check, Copy, Download, DoorOpen, LockKeyhole, LockKeyholeOpen, Pencil, Trash2, UserRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Modal } from './ui'
-import { colors, noteId, type Board, type Change, type Note, type Access, type CanvasBoard, type Placement } from './rooms'
+import { NoteEditor, NotePaper } from './CreativeNote'
+import { ThemeDialog } from './ThemePicker'
+import { type Board, type Change, type Note, type Access, type CanvasBoard, type Placement } from './rooms'
 import { BoardSetup, type SetupDialog } from './BoardSetup'
 import { BoardPhoto, ImageUpload } from './BoardImages'
 import { downloadBoard } from './markdown'
 
 export type Dialog =
   | SetupDialog
+  | { type: 'theme'; section?: number }
   | { type: 'addImage'; placement: Placement; file?: File }
   | { type: 'photo' | 'removeImage'; imageId: string }
   | { type: 'share' | 'settings' | 'leave' | 'end' }
@@ -28,9 +31,10 @@ interface Props {
   presenting: boolean
 }
 
-function Invite({ code, onClose }: { code: string; onClose: () => void }) {
+function Invite({ code, focus, onClose }: { code: string; focus?: CanvasBoard; onClose: () => void }) {
   const [status, setStatus] = useState<'copy' | 'copied' | 'manual'>('copy')
-  const link = location.origin + location.pathname + '#join=' + code
+  const link = location.origin + location.pathname + '#join=' + code +
+    (focus?.mode === 'fixed' && focus.theme !== 'meadow' ? '&theme=' + focus.theme : '')
   const localOnly = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
   async function copy() {
     try {
@@ -51,50 +55,13 @@ function Invite({ code, onClose }: { code: string; onClose: () => void }) {
   </Modal>
 }
 
-function Composer({ current, dialog, onClose, save, busy, error }: Omit<Props, 'dialog' | 'open' | 'leave' | 'presenting' | 'board' | 'access'> & {
-  dialog: Extract<Dialog, { type: 'write' }>; onClose: () => void
-}) {
-  const { note } = dialog
-  const [section, setSection] = useState(dialog.section)
-  const [message, setMessage] = useState(note?.message || '')
-  const [color, setColor] = useState(note?.color ?? colors[section % colors.length])
-  const [id] = useState(() => note?.id || noteId())
-
-  function post(e: FormEvent) {
-    e.preventDefault()
-    if (!message.trim() || busy) return
-    const data = { id, message: message.trim(), color }
-    save(note ? { action: 'edit', ...data } : { action: 'add', boardId: current.id, ...data, section })
-  }
-
-  return <Modal title={note ? 'Edit note' : 'Add a note'} onClose={onClose} className="composer">
-    <form onSubmit={post}>
-      <label className="field">Section
-        <select value={section} disabled={!!note} onChange={e => setSection(Number(e.target.value))}>
-          {current.sections.map((s, i) => <option key={i} value={i}>{s.title}</option>)}
-        </select>
-      </label>
-      <fieldset className="swatches"><legend>Note color</legend>
-        {colors.map(c => <button key={c} type="button" aria-label={c} title={c} className={c} aria-pressed={color === c} onClick={() => setColor(c)}>
-          {color === c && <Check size={21} />}</button>)}
-      </fieldset>
-      <div className={'writing-pad ' + color}>
-        <textarea data-focus value={message} aria-label="Your note" placeholder="Write your note…" maxLength={240} required
-          onChange={e => setMessage(e.target.value)} dir="auto" />
-        <small>{message.length} / 240</small>
-      </div>
-      {error && <p role="alert" className="error">{error}</p>}
-      <button className="button primary wide" type="submit" disabled={busy || !message.trim()}>{busy ? 'Saving…' : note ? 'Save changes' : 'Post note'}</button>
-    </form>
-  </Modal>
-}
-
 export function RoomDialogs({ dialog, board, current, access, open, busy, save, error, leave, presenting }: Props) {
   const close = () => { if (!busy) open(null) }
   const warning = error && <p role="alert" className="error">{error}</p>
   const { host, locked } = board
-  if (dialog.type === 'share') return <Invite code={board.code} onClose={close} />
-  if (dialog.type === 'write') return <Composer {...{current, dialog, save, busy, error}} onClose={close} />
+  if (dialog.type === 'share') return <Invite code={board.code} focus={board.boards.find(b => b.id === board.focusBoardId)} onClose={close} />
+  if (dialog.type === 'write') return <NoteEditor {...{current, save, busy, error}} section={dialog.section} note={dialog.note} onClose={close} />
+  if (dialog.type === 'theme') return <ThemeDialog {...{access, current, save, busy, error}} section={dialog.section} onClose={close} />
   if (dialog.type === 'newBoard' || dialog.type === 'renameBoard' || dialog.type === 'layout' ||
       dialog.type === 'addSection' || dialog.type === 'renameSection') {
     return <BoardSetup {...{ current, dialog, save, busy, error }} onClose={close} />
@@ -109,6 +76,10 @@ export function RoomDialogs({ dialog, board, current, access, open, busy, save, 
     if (!image) return <Modal title="Image removed" onClose={close}><p>This image is no longer on the board.</p></Modal>
     if (dialog.type === 'photo') return <Modal title={image.alt} onClose={close} className="view-photo">
       <BoardPhoto access={access} boardId={current.id} image={image} />
+      {warning}
+      {host && !presenting && current.backgroundId !== image.id &&
+        <button className="text-button use-background" disabled={busy} onClick={() =>
+          save({ action: 'setTheme', boardId: current.id, mode: 'fixed', theme: current.theme, backgroundId: image.id })}>Use as fixed board background</button>}
       {host && !presenting && <button className="text-button danger-text" onClick={() => open({ type: 'removeImage', imageId: image.id })}>
         <Trash2 size={17} />Remove image</button>}
     </Modal>
@@ -145,8 +116,7 @@ export function RoomDialogs({ dialog, board, current, access, open, busy, save, 
     if (!note) return <Modal title="Note removed" onClose={close}><p>This note is no longer on the board.</p></Modal>
     return <Modal title={current.sections[note.section].title} onClose={close} className="read-note">
       <div className={'sticky ' + note.color}>
-        <div className="message" dir="auto">{note.message}</div>
-        <div className="author" dir="auto">{note.name}</div>
+        <NotePaper note={note} presenting={presenting} large />
       </div>
       {!presenting && (host || (note.mine && !locked)) && <div className="note-actions">
         <button className="text-button danger-text" onClick={() => open({ type: 'remove', note })}><Trash2 size={17}/>Remove note</button>

@@ -1,0 +1,75 @@
+.live-pointers {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+}
+.live-pointer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 23px;
+  height: 25px;
+  transition: transform 110ms ease-out;
+}
+.live-pointer svg {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  transform-origin: 2px 2px;
+  transform: scale(var(--face-x, 1), var(--face-y, 1));
+  filter: drop-shadow(0 1px 2px #211f3133);
+}
+.live-pointer span {
+  position: absolute;
+  top: 18px;
+  left: 14px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 18px;
+  padding: 3px 10px;
+  border: 1.5px solid #fff;
+  border-radius: 16px;
+  white-space: nowrap;
+  max-width: min(136px, 50vw - 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 5px #211f3126;
+}
+.live-pointer.face-left { --face-x: -1; }
+.live-pointer.face-up { --face-y: -1; }
+.live-pointer.face-left span { left: auto; right: calc(100% + 14px); }
+.live-pointer.face-up span { top: auto; bottom: calc(100% + 18px); }
+#live-peers, .live-initials { display: flex; align-items: center; }
+#live-peers { gap: 7px; }
+#live-peers button[aria-pressed=true] { color: var(--deep-purple); background: #f4f0ff; }
+#live-peers button[aria-pressed=true]:hover { background: #e8e0ff; }
+.live-initials span {
+  display: grid;
+  place-items: center;
+  height: 33px;
+  min-width: 33px;
+  padding: 0 4px;
+  border: 2px solid white;
+  border-radius: 24px;
+  color: white;
+  background: #58546a;
+  font-weight: 800;
+  font-size: 13px;
+}
+.live-initials span + span { margin-left: -7px; }
+@media (max-width: 1110px) {
+  .live-initials { display: none; }
+}
+@media (max-width: 699px) {
+  .room-controls { gap: 8px; }
+  .room-controls .code-button { order: -1; }
+  .room-controls .present-button span { display: none; }
+  .room-controls .present-button { padding: 0 10px; }
+  .room-controls #live-peers { margin-left: auto; }
+  .room-controls .code-button { margin-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-pointer { transition: none; }
+}

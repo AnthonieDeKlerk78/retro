@@ -4,7 +4,7 @@ import { boardMarkdown } from '../src/markdown.ts'
 import type { Board } from '../src/rooms.ts'
 
 const page = {
-  id: 'sample', title: 'Board 1', images: [],
+  id: 'sample', title: 'Board 1', images: [], mode: 'canvas' as const, theme: 'meadow' as const, cursorChannel: 'test',
   sections: ['Highlights', 'Ideas', 'Questions'].map(title => ({ title, x: 0, y: 0, width: 432 })),
 }
 

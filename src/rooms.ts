@@ -1,8 +1,17 @@
 export const colors = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange'] as const
 export type Color = (typeof colors)[number]
 export type Layout = 'columns' | 'rows' | 'grid'
+export const themes = ['meadow', 'ocean', 'cosmos', 'cork'] as const
+export type Theme = (typeof themes)[number]
+export type BoardMode = 'fixed' | 'canvas'
+export type NoteStyle = {
+  font: 'hand' | 'round' | 'mono'
+  paper: 'plain' | 'lines' | 'dots' | 'grid'
+  trim: 'tape' | 'pin' | 'none'
+  sticker: string
+}
 export type Placement = { x: number; y: number; width: number }
-export type BoardSection = Placement & { title: string }
+export type BoardSection = Placement & { title: string; theme?: Theme | null }
 export type BoardImage = Placement & { id: string; alt: string; ratio: number }
 
 export interface CanvasBoard {
@@ -10,6 +19,10 @@ export interface CanvasBoard {
   title: string
   sections: BoardSection[]
   images: BoardImage[]
+  mode: BoardMode
+  theme: Theme
+  cursorChannel: string
+  backgroundId?: string | null
 }
 
 export interface Note {
@@ -20,6 +33,9 @@ export interface Note {
   name: string
   color: Color
   mine: boolean
+  style?: NoteStyle
+  left?: number
+  top?: number
 }
 
 export interface Board {
@@ -48,7 +64,10 @@ export interface Entrance extends Access {
 
 export type Target = { section: number } | { imageId: string }
 export type Change =
-  | { action: 'newBoard'; id: string; title: string; sections: string[]; layout: Layout }
+  | { action: 'newBoard'; id: string; title: string; sections: string[]; layout: Layout; mode?: BoardMode; theme?: Theme }
+  | { action: 'place'; id: string; left: number; top: number }
+  | { action: 'setTheme'; boardId: string; theme: Theme; mode: BoardMode; backgroundId?: string | null }
+  | { action: 'sectionTheme'; boardId: string; section: number; theme: Theme | null }
   | { action: 'renameBoard'; boardId: string; title: string }
   | { action: 'focus'; boardId: string }
   | { action: 'layout'; boardId: string; layout: Layout }
@@ -57,8 +76,8 @@ export type Change =
   | ({ action: 'position'; boardId: string } & Target & Placement)
   | ({ action: 'addImage'; boardId: string; data: string } & BoardImage)
   | { action: 'removeImage'; boardId: string; imageId: string }
-  | { action: 'add'; boardId: string; id: string; section: number; color: Color; message: string }
-  | { action: 'edit'; id: string; color: Color; message: string }
+  | { action: 'add'; boardId: string; id: string; section: number; color: Color; message: string; style?: NoteStyle }
+  | { action: 'edit'; id: string; color: Color; message: string; style?: NoteStyle }
   | { action: 'remove'; id: string }
   | { action: 'lock'; locked: boolean }
   | { action: 'end' }
@@ -98,8 +117,8 @@ async function request<T>(action: string, payload: object): Promise<T> {
   }
 }
 
-export const createRoom = (name: string, title: string, sections: string[], layout: Layout) =>
-  request<Entrance>('create', { name, title, sections, layout })
+export const createRoom = (name: string, title: string, sections: string[], layout: Layout, mode?: BoardMode, theme?: Theme) =>
+  request<Entrance>('create', { name, title, sections, layout, mode, theme })
 export const joinRoom = (name: string, code: string) => request<Entrance>('join', { name, code })
 export const readRoom = (access: Access, revision?: number) =>
   request<Board | { unchanged: true }>('read', { ...access, revision })

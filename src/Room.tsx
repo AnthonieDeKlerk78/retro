@@ -3,7 +3,9 @@ import { Ellipsis, LockKeyhole, Minimize2, Presentation, QrCode, StickyNote, Use
 import { changeRoom, readRoom, RoomError, type Access, type Board, type Change } from './rooms'
 import { RoomDialogs, type Dialog } from './RoomDialogs'
 import { clearBoardPhotos } from './BoardImages'
-import { BoardTabs } from './BoardTabs'
+import { FixedBoard } from './FixedBoard'
+import { LivePointers } from './LivePointers'
+import { BoardTabs, type Surface } from './BoardTabs'
 import { BoardCanvas } from './BoardCanvas'
 import { Brand } from './ui'
 
@@ -18,7 +20,7 @@ export function Room({ access, initial, exit }: Props) {
   const [disconnected, setDisconnected] = useState(false)
   const [presenting, setPresenting] = useState(false)
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  const [listView, setListView] = useState(() => window.innerWidth < 700)
+  const [viewChoice, setView] = useState<Surface>()
   const [selection, setSelection] = useState<{ id: string; version: number } | null>(() => {
     try { return JSON.parse(sessionStorage.getItem('stickies:view:' + access.code) || 'null') }
     catch { return null }
@@ -34,7 +36,10 @@ export function Room({ access, initial, exit }: Props) {
   const chosen = selection && selection.version === board?.focusVersion ? selection.id : board?.focusBoardId
   const current = board?.boards.find(b => b.id === chosen) ?? board?.boards[0]
   const editing = board?.boards.find(b => b.id === editingId) ?? current
-  const list = listView && !presenting
+  const defaultView = current?.mode === 'fixed' ? 'fixed' : window.innerWidth < 700 ? 'list' : 'canvas'
+  const selectedView = viewChoice ?? defaultView
+  const view = presenting && selectedView === 'list' ? current?.mode ?? 'canvas' : selectedView
+  useEffect(() => setView(undefined), [current?.id, current?.mode, board?.focusVersion])
 
   useEffect(() => {
     if (!notice) return
@@ -139,8 +144,9 @@ export function Room({ access, initial, exit }: Props) {
       if ('ended' in result) return exit('Session ended. All boards, images and notes were deleted.', true)
       if (change.action === 'layout') {
         setLayoutKey(n => n + 1)
-        setListView(false)
+        setView('canvas')
       }
+      if (change.action === 'setTheme') setView(change.mode)
       if (change.action === 'focus') setNotice('Everyone has been brought to this board.')
       apply(result)
       setDisconnected(false)
@@ -157,6 +163,7 @@ export function Room({ access, initial, exit }: Props) {
   </main>
 
   const noteCount = board.notes.filter(note => note.boardId === current.id).length
+  const boardProps = { board, access, current, presenting, busy, open, save }
   return <main className={'room' + (presenting ? ' presenting' : '')}>
     <header className="board-bar">
       {!presenting && <Brand />}
@@ -169,6 +176,7 @@ export function Room({ access, initial, exit }: Props) {
         </div>
       </div>
       <div className="room-controls">
+        <div id="live-peers" />
         <button className="code-button" title="Invite to session" aria-label={'Invite to session, room code ' + board.code} onClick={() => open({type:'share'})}>
           <QrCode size={23} /><span>{board.code}</span>
         </button>
@@ -178,14 +186,16 @@ export function Room({ access, initial, exit }: Props) {
         {!presenting && <button className="icon-button" aria-label="Session menu" title="Session menu" onClick={() => open({type:'settings'})}><Ellipsis /></button>}
       </div>
     </header>
-    <BoardTabs {...{ board, current, list, select, open, presenting, busy }} toggle={() => setListView(v => !v)}
+    <BoardTabs {...{ board, current, view, select, open, presenting, busy, setView }}
       focus={() => save({ action: 'focus', boardId: current.id })} />
     {board.locked && <div className="pause-bar" role="status">
       <LockKeyhole size={16} />Posting is paused
       {board.host && !presenting && <button onClick={() => open({type:'settings'})}>Manage</button>}
     </div>}
-    <BoardCanvas key={[current.id, presenting, list, layoutKey].join('-')}
-      {...{ board, access, current, list, presenting, busy, open, save }} />
+    {view === 'fixed'
+      ? <FixedBoard key={current.id} {...boardProps} />
+      : <BoardCanvas key={[current.id, presenting, view, layoutKey].join('-')} list={view === 'list'} {...boardProps} />}
+    <LivePointers key={'live-' + current.id} channel={current.cursorChannel} name={board.name} surface={view} />
     {!dialog && (error || notice) && <button className="room-toast" role={error ? 'alert' : 'status'}
       onClick={() => { setError(''); setNotice('') }}>{error || notice}</button>}
     {dialog && <RoomDialogs key={dialog.type} current={editing} {...{ access, board, dialog, busy, open, save, error, presenting }}
