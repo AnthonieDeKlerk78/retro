@@ -9,6 +9,7 @@ export function objects(board: CanvasBoard, heights: number[]) {
     ({ x, y, width, height: heights[i] || (width >= 900 ? 190 : 324) }))
   const images = board.images.map(({ x, y, width, ratio }) =>
     ({ x, y, width, height: Math.round(width / ratio) }))
+  if (board.mode === 'freeform') return { sections: [], images }
 
   // Sections grow as notes arrive. Push lower rows down, preserving deliberate
   // overlaps and the original anchors so removing notes closes the gap again.

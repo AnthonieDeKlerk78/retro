@@ -215,8 +215,8 @@ begin
   perform pg_temp.expect_error('add', other_room || second_board || note);
   perform public.board_request('add', guest || second_board || note);
   snapshot := public.board_request('add', guest || note || jsonb_build_object('id',gen_random_uuid()));
-  assert snapshot #> '{notes,0,boardId}' = next_board->'id';
-  assert snapshot #> '{notes,1,boardId}' = first_board->'boardId';
+  -- Successive writes can have the same timestamp on the local preview.
+  assert snapshot->'notes' @> jsonb_build_array(second_board || jsonb_build_object('id',note->'id'), first_board);
   perform set_config('request.method', 'POST', true);
   assert jsonb_array_length(public.board_request('read', guest)->'notes') = 1;
   assert jsonb_array_length(public.board_request('read', guest || '{"clientVersion":2}')->'notes') = 2;
@@ -387,6 +387,58 @@ begin
 end;
 $$;
 
+-- Each note has its own optional signature and drawing. Its author is server-assigned.
+do $$
+declare
+  host jsonb;
+  guest jsonb;
+  post jsonb := jsonb_build_object('id',gen_random_uuid(),'section',0,'color','orange','message','Today');
+  basic jsonb := '{"font":"round","paper":"plain","trim":"pin","sticker":"⭐"}';
+  personal jsonb := basic || '{"font":"serif","avatar":23,"accent":7,"ink":5,"doodle":"001abffee;5abcd;"}';
+  changed jsonb := basic || '{"avatar":0,"accent":0,"ink":0,"doodle":""}';
+  longest text := '1' || repeat('11ff',254) || ';3ab01;';
+  snapshot jsonb;
+  invalid jsonb;
+begin
+  host := public.board_request('create', '{"title":"Ideas","name":"Host","sections":["A"]}') - 'board';
+  guest := public.board_request('join', jsonb_build_object('code',host->'code','name','Kai')) - 'board';
+
+  perform pg_temp.expect_error('add', guest || post || jsonb_build_object('style',basic || '{"avatar":24}'));
+  snapshot := public.board_request('add', guest || post || '{"name":"Host"}' || jsonb_build_object('style',personal));
+  assert snapshot #> '{notes,0,style}' = personal;
+  assert snapshot #> '{notes,0}' @> '{"name":"Kai","mine":true}';
+  perform pg_temp.expect_error('edit', host || post || '{"name":"Host"}' || jsonb_build_object('style',changed));
+  snapshot := public.board_request('read', host);
+  assert snapshot #> '{notes,0,style}' = personal;
+  assert snapshot #> '{notes,0}' @> '{"name":"Kai","mine":false}';
+
+  for invalid in select value from jsonb_array_elements('[
+    {"avatar":-1},{"avatar":24},{"avatar":1.5},{"avatar":null},{"avatar":"3"},
+    {"accent":-1},{"accent":8},{"accent":0.5},{"accent":false},{"accent":"1"},
+    {"ink":-1},{"ink":6},{"ink":2.5},{"ink":null},{"ink":"4"},
+    {"name":"Host"},{"doodle":false},{"doodle":null},{"doodle":"6ffff;"},
+    {"doodle":"0ffff"},{"doodle":"5;"},{"doodle":"0f00;"},{"doodle":"1AAAA;"},
+    {"doodle":"10f0f;3bbbb;;"},{"doodle":"4ffff;🌈"},{"doodle":"<svg/>"}
+  ]') loop
+    perform pg_temp.expect_error('edit', guest || post || jsonb_build_object('style',basic || invalid));
+  end loop;
+  assert length(longest) = 1024;
+  perform pg_temp.expect_error('edit', guest || post ||
+    jsonb_build_object('style',basic || jsonb_build_object('doodle',longest || '20000;')));
+  snapshot := public.board_request('edit', guest || post ||
+    jsonb_build_object('style',basic || jsonb_build_object('doodle',longest)));
+  assert snapshot #>> '{notes,0,style,doodle}' = longest;
+  snapshot := public.board_request('edit', guest || post || '{"name":"Someone else"}' || jsonb_build_object('style',changed));
+  assert snapshot #> '{notes,0,style}' = changed;
+  assert snapshot #>> '{notes,0,name}' = 'Kai';
+  snapshot := public.board_request('edit', guest || post || '{"message":"Tomorrow"}');
+  assert snapshot #> '{notes,0,style}' = changed;
+  snapshot := public.board_request('edit', guest || post || jsonb_build_object('style',basic));
+  assert snapshot #> '{notes,0,style}' = basic;
+  perform public.board_request('end',host);
+end;
+$$;
+
 -- Each of the five Voyage landmarks is a regular, stable feedback section.
 do $$
 declare
@@ -446,4 +498,5 @@ begin
   assert not exists (select from retro_private.images);
 end;
 $$;
+\ir freeform.sql
 rollback;

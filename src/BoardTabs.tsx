@@ -49,10 +49,14 @@ export function BoardTabs({ board, current, select, view, setView, open, focus, 
       {editable && <button className="strip-action theme-button" onClick={() => open({ type: 'theme' })}
         aria-label="Board theme" title="Board appearance"><Palette size={19}/><span>Theme</span></button>}
       {!presenting && <div role="group" aria-label="Your view" className="view-options">
-        {views.map(({ view: id, label, icon: Icon }) => <button key={id} onClick={() => setView(id)}
-          title={label + ' view'} aria-pressed={view === id} aria-label={label + ' view'}>
-          <Icon size={18}/><span>{label}</span>
-        </button>)}
+        {views.map(({ view: id, label, icon: Icon }) => {
+          if (current.mode === 'freeform' && id === 'fixed') return null
+          const name = current.mode === 'freeform' && id === 'canvas' ? 'Free-form' : label
+          return <button key={id} onClick={() => setView(id)}
+            title={name + ' view'} aria-pressed={view === id} aria-label={name + ' view'}>
+            <Icon size={18}/><span>{name}</span>
+          </button>
+        })}
       </div>}
     </div>
   </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BringToFront, Check, PanelsTopLeft } from 'lucide-react'
+import { BringToFront, Check, Move, PanelsTopLeft } from 'lucide-react'
 import { BoardPhoto } from './BoardImages'
 import { Modal } from './ui'
 import { themes, type Access, type BoardMode, type CanvasBoard, type Change, type Theme } from './rooms'
@@ -7,7 +7,10 @@ import { landmarks } from './voyage'
 import sailing from '/themes/voyage.webp'
 import './voyage-setup.css'
 
-const labels = { meadow: 'Meadow', ocean: 'Ocean', cosmos: 'Cosmos', cork: 'Corkboard' }
+const labels: Record<Theme, string> = {
+  meadow: 'Meadow', ocean: 'Ocean', cosmos: 'Cosmos', cork: 'Corkboard', blank: 'Blank', voyage: 'Sailing',
+}
+const backdrops: Theme[] = ['blank', 'voyage', ...themes]
 
 export function ModePicker({ mode, setMode, onSail }: {
   mode: BoardMode | 'voyage'; setMode: (mode: BoardMode) => void; onSail?: () => void
@@ -18,7 +21,10 @@ export function ModePicker({ mode, setMode, onSail }: {
       <PanelsTopLeft size={19}/>Fixed sections
     </button>
     <button type="button" aria-pressed={mode === 'canvas'} onClick={() => setMode('canvas')}>
-      <BringToFront size={19}/>Free canvas
+      <BringToFront size={19}/>Movable sections
+    </button>
+    <button type="button" aria-pressed={mode === 'freeform'} onClick={() => setMode('freeform')}>
+      <Move size={19}/>Free-form
     </button>
     {onSail && <button type="button" className="sailing-choice" aria-label="Sailing retro"
       aria-pressed={mode === 'voyage'} onClick={onSail}>
@@ -29,10 +35,12 @@ export function ModePicker({ mode, setMode, onSail }: {
   </fieldset>
 }
 
-export function ThemePicker({ theme, setTheme }: { theme?: Theme | null; setTheme: (t: Theme) => void }) {
-  return <fieldset className="theme-picker">
-    <legend>Theme</legend>
-    {themes.map(id => <button type="button" key={id} aria-pressed={id === theme} onClick={() => setTheme(id)}>
+export function ThemePicker({ theme, setTheme, freeform }: {
+  theme?: Theme | null; setTheme: (t: Theme) => void; freeform?: boolean
+}) {
+  return <fieldset className={freeform ? 'theme-picker backdrops' : 'theme-picker'}>
+    <legend>{freeform ? 'Backdrop' : 'Theme'}</legend>
+    {(freeform ? backdrops : themes).map(id => <button type="button" key={id} aria-pressed={id === theme} onClick={() => setTheme(id)}>
       <span className={'scene ' + id}>{id === theme && <Check size={19}/>}</span>
       {labels[id]}
     </button>)}
@@ -44,11 +52,21 @@ export function ThemeDialog({ access, current, section, save, onClose, busy, err
   onClose: () => void; busy: boolean; error: string
 }) {
   const custom = section !== undefined
-  const [theme, setTheme] = useState(custom ? current.sections[section].theme : current.theme)
+  const [sectionTheme, setSectionTheme] = useState(custom ? current.sections[section].theme : current.theme)
+  const [backdrop, setBackdrop] = useState(current.theme)
   const [mode, setMode] = useState(current.mode)
   const [backgroundId, setPhoto] = useState(custom ? null : current.backgroundId)
+  const freeform = mode === 'freeform' && !custom
+  const theme = freeform ? backdrop : sectionTheme
   const voyage = theme === 'voyage' && !backgroundId && mode === 'fixed'
   const fitsMap = current.sections.length === landmarks.length
+
+  function selectTheme(t: Theme) {
+    if (freeform) setBackdrop(t)
+    else setSectionTheme(t)
+    setPhoto(null)
+  }
+
   return <Modal title={custom ? 'Section theme' : 'Board appearance'} onClose={onClose}>
     <form onSubmit={e => {
       e.preventDefault()
@@ -58,20 +76,22 @@ export function ThemeDialog({ access, current, section, save, onClose, busy, err
       {custom ? <p className="hint">Give “{current.sections[section].title}” its own background.</p>
         : <ModePicker mode={voyage ? 'voyage' : mode} setMode={m => {
           setMode(m)
-          if (theme === 'voyage') setTheme('meadow')
-        }} onSail={fitsMap ? () => { setMode('fixed'); setTheme('voyage'); setPhoto(null) } : undefined} />}
-      {!custom && !fitsMap && <p className="hint">For a Sailing retro with five landmarks, choose <b>New board</b>.</p>}
+          if (m === 'freeform' && voyage) setBackdrop('voyage')
+          if (m !== 'freeform' && (sectionTheme === 'voyage' || sectionTheme === 'blank')) setSectionTheme('meadow')
+        }} onSail={fitsMap ? () => { setMode('fixed'); setSectionTheme('voyage'); setPhoto(null) } : undefined} />}
+      {freeform && <p className="hint">Drag sticky notes anywhere. Your sections are hidden until you switch back to a section view.</p>}
+      {!custom && !freeform && !fitsMap && <p className="hint">For a Sailing retro with five landmarks, choose <b>New board</b>.</p>}
       {voyage && <p className="hint">Your sections keep their titles and notes. In order, they go on the anchor, sun, ship, storm and island.</p>}
-      {(custom || mode === 'fixed') && <>
-        <ThemePicker theme={backgroundId ? null : theme} setTheme={t => { setTheme(t); setPhoto(null) }} />
-        {custom ? <button type="button" className="inherit-theme" aria-pressed={!theme} onClick={() => setTheme(null)}>
+      {(custom || mode === 'fixed' || freeform) && <>
+        <ThemePicker freeform={freeform} theme={backgroundId ? null : theme} setTheme={selectTheme} />
+        {custom ? <button type="button" className="inherit-theme" aria-pressed={!theme} onClick={() => setSectionTheme(null)}>
           {!theme && <Check size={17}/>}Use board theme
         </button> : current.images.length > 0 && <fieldset className="theme-picker photo-picker">
           <legend>Use a board image</legend>
           {current.images.map(image => <div className="photo-choice" key={image.id}>
             <BoardPhoto access={access} boardId={current.id} image={image} />
             <button type="button" aria-label={'Background ' + image.alt} aria-pressed={image.id === backgroundId}
-              onClick={() => { setPhoto(image.id); if (theme === 'voyage') setTheme('meadow') }}>{image.id === backgroundId && <Check size={19}/>}</button>
+              onClick={() => { setPhoto(image.id); if (voyage) setSectionTheme('meadow') }}>{image.id === backgroundId && <Check size={19}/>}</button>
           </div>)}
         </fieldset>}
       </>}

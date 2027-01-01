@@ -1,3 +1,17 @@
+.layout-picker.mode-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mode-picker button:not(.sailing-choice) {
+  flex-direction: column;
+  padding-inline: 5px;
+  font-size: 13px;
+  text-wrap: balance;
+}
+.theme-picker.backdrops, .create-panel .theme-picker.backdrops {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.theme-picker .scene.blank {
+  background: var(--paper) radial-gradient(#d7d5cc 1.05px, transparent 1.25px) center / 12px 12px;
+}
+.theme-picker .scene.voyage { background-image: url('/themes/voyage.webp'); }
 .mode-picker .sailing-choice {
   display: flex;
   grid-column: 1 / -1;
@@ -49,7 +63,8 @@
   field-sizing: content;
 }
 @media (min-width: 900px) {
-  .create-panel .voyage-questions { grid-area: 3 / 1 / 6 / 2; margin-bottom: 0; }
+  .create-panel .voyage-questions, .create-panel .backdrops { grid-area: 3 / 1 / 6 / 2; margin-bottom: 0; }
+  .create-panel .theme-picker.backdrops .scene { height: 68px; }
   .create-panel form:has(.voyage-questions) .form-hint { align-self: end; }
   .create-panel form:has(.voyage-questions) button[type=submit] { align-self: end; }
   .create-panel .board-options .theme-picker .scene { height: 76px; }
@@ -63,6 +78,8 @@
   .create-panel .sailing-choice[aria-pressed=true] span { padding-left: 4px; }
 }
 @media (max-width: 390px) {
+  .layout-picker.mode-picker { gap: 6px; }
+  .mode-picker button:not(.sailing-choice) { font-size: 12px; }
   .mode-picker .sailing-choice { gap: 8px; }
   .sailing-choice strong { font-size: 16px; }
   .sailing-choice span { font-size: 12px; }

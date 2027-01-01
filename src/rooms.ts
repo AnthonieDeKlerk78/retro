@@ -2,13 +2,17 @@ export const colors = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange'] as
 export type Color = (typeof colors)[number]
 export type Layout = 'columns' | 'rows' | 'grid'
 export const themes = ['meadow', 'ocean', 'cosmos', 'cork'] as const
-export type Theme = (typeof themes)[number] | 'voyage'
-export type BoardMode = 'fixed' | 'canvas'
+export type Theme = (typeof themes)[number] | 'voyage' | 'blank'
+export type BoardMode = 'fixed' | 'canvas' | 'freeform'
 export type NoteStyle = {
-  font: 'hand' | 'round' | 'mono'
+  font: 'hand' | 'round' | 'mono' | 'serif'
   paper: 'plain' | 'lines' | 'dots' | 'grid'
   trim: 'tape' | 'pin' | 'none'
   sticker: string
+  avatar?: number
+  accent?: number
+  ink?: number
+  doodle?: string
 }
 export type Placement = { x: number; y: number; width: number }
 export type BoardSection = Placement & { title: string; theme?: Theme | null }
@@ -36,6 +40,8 @@ export interface Note {
   style?: NoteStyle
   left?: number
   top?: number
+  x?: number
+  y?: number
 }
 
 export interface Board {
@@ -65,6 +71,7 @@ export interface Entrance extends Access {
 export type Target = { section: number } | { imageId: string }
 export type Change =
   | { action: 'newBoard'; id: string; title: string; sections: string[]; layout: Layout; mode?: BoardMode; theme?: Theme }
+  | { action: 'moveNote'; id: string; x: number; y: number }
   | { action: 'place'; id: string; left: number; top: number }
   | { action: 'setTheme'; boardId: string; theme: Theme; mode: BoardMode; backgroundId?: string | null }
   | { action: 'sectionTheme'; boardId: string; section: number; theme: Theme | null }
@@ -76,7 +83,7 @@ export type Change =
   | ({ action: 'position'; boardId: string } & Target & Placement)
   | ({ action: 'addImage'; boardId: string; data: string } & BoardImage)
   | { action: 'removeImage'; boardId: string; imageId: string }
-  | { action: 'add'; boardId: string; id: string; section: number; color: Color; message: string; style?: NoteStyle }
+  | { action: 'add'; boardId: string; id: string; section?: number; x?: number; y?: number; color: Color; message: string; style?: NoteStyle }
   | { action: 'edit'; id: string; color: Color; message: string; style?: NoteStyle }
   | { action: 'remove'; id: string }
   | { action: 'lock'; locked: boolean }

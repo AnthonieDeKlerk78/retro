@@ -1,0 +1,54 @@
+.doodle { display: block; width: 1em; height: 1em; pointer-events: none; }
+.doodle-pad {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42%;
+  align-items: center;
+  justify-items: center;
+  gap: 9px;
+  border-radius: 16px;
+  padding: 10px;
+  background: #f6f4ff;
+}
+.doodle-surface {
+  display: grid;
+  place-items: center;
+  width: min(100%, 172px);
+  aspect-ratio: 1;
+  border-radius: 11px;
+  outline: 1px dashed #9888d1;
+  background: white radial-gradient(#5145812b 1px, transparent 1.2px) center / 15px 15px;
+  color: #645888;
+  font: 21px 'Patrick Hand', var(--heading);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.doodle-surface[aria-disabled=true] { cursor: default; }
+.doodle-surface .doodle { width: 100%; height: 100%; }
+.doodle-tools { display: grid; width: 100%; gap: 6px; }
+.doodle-pad button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  border-radius: 10px;
+}
+.doodle-pens { display: grid; grid-template-columns: repeat(3, 1fr); }
+.doodle-pens span {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  color: white;
+  border-radius: 50%;
+}
+.doodle-pens [aria-pressed=true] span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.doodle-pens button:enabled:hover { background: #e8e2ff; }
+.doodle-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.doodle-actions button { background: white; border: 1px solid var(--line); }
+.doodle-actions button:enabled:hover { border-color: var(--purple); color: var(--deep-purple); }
+.doodle-done { background: var(--purple); font-size: 14px; font-weight: 750; color: white; }
+.doodle-done:hover { background: var(--deep-purple); }
+.doodle-full { grid-column: 1 / -1; font-size: 13px; font-weight: 650; color: var(--deep-purple); }

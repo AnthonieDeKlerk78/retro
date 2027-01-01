@@ -1,0 +1,61 @@
+.free-backdrop {
+  position: absolute;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px #211f3114, 0 6px 20px #211f3125;
+}
+.world > .free-backdrop:hover, .world > .free-backdrop:focus-within { z-index: 0; }
+.free-backdrop.voyage { background-image: url('/themes/voyage.webp'); }
+.free-backdrop .icon-button { position: absolute; right: 14px; top: 14px; background-color: white; }
+.free-start {
+  text-align: center;
+  color: var(--muted);
+  width: min(290px, 88%);
+  margin-inline: auto;
+  pointer-events: none;
+}
+.board-frame > .free-start {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.free-start .button { pointer-events: auto; }
+.free-start p { text-wrap: balance; margin: 14px 0 0; font-size: 16px; font-weight: 600; }
+.presenting .free-start { width: min(82%, 1100px); }
+.presenting .free-start img { width: clamp(52px, 11vmin, 145px); }
+.presenting .free-start strong {
+  display: block;
+  margin-top: .22em;
+  color: var(--ink);
+  font: 950 clamp(24px, 5vmin, 80px)/1.1 var(--heading);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.presenting .free-start p { font-size: clamp(15px, 2.5vmin, 40px); }
+.world > .free-sticky {
+  position: absolute;
+  z-index: 3;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.world > .free-sticky[data-movable=true] { cursor: grab; }
+.world > .free-sticky:hover, .world > .free-sticky:focus-visible {
+  z-index: 4;
+  transform: none;
+  filter: brightness(1.03);
+}
+.world > .free-sticky.dragging {
+  z-index: 5;
+  cursor: grabbing;
+  filter: drop-shadow(0 9px 9px #211f3138);
+}
+.free-grip { position: absolute; right: 8px; top: 2px; color: #211f3180; }
+.free-sticky .note-paper { --step: 26px; --inset: 24px; min-height: 0; }
+.free-sticky .note-sheet { padding: var(--inset) 14px 11px; gap: 5px; }
+.free-sticky .note-paper .message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}

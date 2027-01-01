@@ -21,33 +21,41 @@ function LayoutPicker({ layout, setLayout }: { layout: Layout; setLayout: (layou
   </fieldset>
 }
 
-// Keep the two drafts separate so trying the map preserves any custom sections.
+// Keep drafts separate so trying another view preserves the host's work.
 export function useBoardDraft(initial: string[], initialMode: BoardMode, initialTheme: Theme) {
   const [sections, setSections] = useState(initial)
   const [questions, setQuestions] = useState(() => landmarks.map(item => item.question))
   const [layout, setLayout] = useState<Layout>('columns')
-  const [theme, setTheme] = useState<Theme>(initialTheme === 'voyage' ? 'meadow' : initialTheme)
-  const [view, setView] = useState<BoardMode | 'voyage'>(initialTheme === 'voyage' ? 'voyage' : initialMode)
+  const [theme, setTheme] = useState<Theme>(initialTheme === 'voyage' || initialTheme === 'blank' ? 'meadow' : initialTheme)
+  const [backdrop, setBackdrop] = useState<Theme>(initialMode === 'freeform' ? initialTheme : 'blank')
+  const [view, setView] = useState<BoardMode | 'voyage'>(initialMode === 'fixed' && initialTheme === 'voyage' ? 'voyage' : initialMode)
   const voyage = view === 'voyage'
+  const freeform = view === 'freeform'
   const settings = {
     mode: view === 'voyage' ? 'fixed' as const : view,
-    theme: voyage ? 'voyage' as const : theme,
-    layout,
-    sections: voyage ? questions.map((q, i) => landmarks[i].name + ' · ' + q.trim()) : sections.map(s => s.trim()),
+    theme: freeform ? backdrop : voyage ? 'voyage' as const : theme,
+    layout: freeform ? 'columns' as const : layout,
+    sections: freeform ? ['Notes'] : voyage ? questions.map((q, i) => landmarks[i].name + ' · ' + q.trim()) : sections.map(s => s.trim()),
   }
-  const valid = (voyage ? questions : sections).every(value => value.trim())
-  return { settings, valid, view, setView, sections, setSections, questions, setQuestions, setTheme, setLayout }
+  const valid = freeform || (voyage ? questions : sections).every(value => value.trim())
+  function selectView(next: BoardMode | 'voyage') {
+    if (voyage && next === 'freeform') setBackdrop('voyage')
+    setView(next)
+  }
+  return { settings, valid, view, selectView, sections, setSections, questions, setQuestions, setTheme, setBackdrop, setLayout }
 }
 
 export function SectionFields({ draft }: { draft: ReturnType<typeof useBoardDraft> }) {
-  const { sections, setSections, questions, setQuestions, view, setView, settings, setLayout, setTheme } = draft
+  const { sections, setSections, questions, setQuestions, view, selectView, settings, setLayout, setTheme, setBackdrop } = draft
   return <>
     <div className="board-options">
-      <ModePicker mode={view} setMode={setView} onSail={() => setView('voyage')} />
+      <ModePicker mode={view} setMode={selectView} onSail={() => selectView('voyage')} />
       {view === 'fixed' && <ThemePicker theme={settings.theme} setTheme={setTheme} />}
       {view === 'canvas' && <LayoutPicker layout={settings.layout} setLayout={setLayout} />}
+      {view === 'freeform' && <p className="hint">Everyone can add sticky notes and drag them anywhere on the board. Pan and zoom for more space.</p>}
     </div>
-    {view === 'voyage' ? <fieldset className="voyage-questions">
+    {view === 'freeform' ? <ThemePicker freeform theme={settings.theme} setTheme={setBackdrop} />
+    : view === 'voyage' ? <fieldset className="voyage-questions">
       <legend>Landmark questions</legend>
       {landmarks.map(({ name, question }, i) => <label key={name}>
         <span>{name}</span>

@@ -24,7 +24,8 @@ export default function App() {
   const route = /^#(join|room)=([a-z0-9]{6})(?:&theme=([a-z]+))?$/i.exec(hash)
   const theme = [...themes, 'voyage'].find(t => t === route?.[3]) ?? 'meadow'
   const voyage = hash === '#voyage'
-  const creating = voyage || hash === '#create'
+  const freeform = hash === '#freeform'
+  const creating = voyage || freeform || hash === '#create'
   const code = route?.[2].toUpperCase() || ''
   const token = current?.code === code ? current.token : saved(prefix + code)
 
@@ -66,7 +67,7 @@ export default function App() {
 
   return <div className={creating ? 'home' : 'home scene ' + theme}>
     <Header onHelp={() => setHelp(true)} />
-    <Lobby key={voyage ? 'voyage' : code} creating={creating} voyage={voyage} sailingInvite={theme === 'voyage'}
+    <Lobby key={voyage || freeform ? hash : code} creating={creating} voyage={voyage} freeform={freeform} sailingInvite={theme === 'voyage'}
       initialCode={code} enter={enter} notice={notice} resume={saved(hostKey)} />
     {help && <Help onClose={() => setHelp(false)} />}
   </div>

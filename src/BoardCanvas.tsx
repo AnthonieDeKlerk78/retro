@@ -6,6 +6,9 @@ import { BoardPhoto } from './BoardImages'
 import type { Dialog } from './RoomDialogs'
 import { bounds, coordinate, freeSpace, objects, type Rect } from './geometry'
 import { useCanvasView } from './useCanvasView'
+import { FreeNote, noteRect } from './FreeNote'
+import sticker from '/sticky.svg'
+import './freeform.css'
 
 export interface BoardProps {
   board: Board
@@ -45,24 +48,38 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
   const host = board.host && !presenting
   const editable = host && !list
   const boardId = current.id
-  const rects = objects(current, heights)
-  const items = [...rects.sections, ...rects.images]
-  const area = bounds(items)
+  const free = current.mode === 'freeform'
+  const notes = free ? board.notes.filter(n => n.boardId === boardId) : []
+  const background = free && current.images.find(image => image.id === current.backgroundId)
+  const images = current.images.filter(image => list || image !== background)
+  const rects = objects({ ...current, images }, heights)
+  const items = [...rects.sections, ...rects.images, ...notes.map(noteRect)]
+  const backdrop = free && !list && (background || current.theme !== 'blank')
+  const backdropHeight = background ? 1600 / background.ratio : 900
+  const scene = { x: -800, y: -backdropHeight / 2, width: 1600, height: backdropHeight }
+  const area = backdrop ? bounds([...items, scene]) : items.length ? bounds(items)
+    : { x: -320, y: -200, width: 640, height: 400 }
   const camera = useCanvasView(area, list)
   const { x, y, scale } = camera.view
+  const latestMine = notes.findLast(note => note.mine)
+  const previousId = useRef(latestMine?.id)
+  useLayoutEffect(() => {
+    if (!presenting && !list && latestMine && latestMine.id !== previousId.current) camera.reveal(noteRect(latestMine))
+    previousId.current = latestMine?.id
+  }, [latestMine?.id])
 
   useLayoutEffect(() => {
-    if (list) return
+    if (list || free) return
     const sections = Array.from(stage.current!.querySelectorAll<HTMLElement>('[data-section]'))
     const measure = () => setHeights(sections.map(el => el.offsetHeight))
     measure()
     const observer = new ResizeObserver(measure)
     sections.forEach(el => observer.observe(el))
     return () => observer.disconnect()
-  }, [list, current.sections.length])
+  }, [list, free, current.sections.length])
 
   // A new item should be in view even if the host had panned away from the board.
-  useLayoutEffect(() => { camera.fit() }, [current.images.length, current.sections.length, list])
+  useLayoutEffect(() => { camera.fit() }, [current.images.length, current.sections.length, current.backgroundId, current.theme, list])
 
   function dragStart(e: PointerEvent, key: string, target: Target, rect: Rect, resize: boolean) {
     if (busy || drag.current || e.button !== 0) return
@@ -131,14 +148,50 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
       data-surface={list ? 'list' : 'canvas'} data-canvas={list ? undefined : true}
       style={list ? undefined : { backgroundSize: dot + 'px ' + dot + 'px', backgroundPosition: x + 'px ' + y + 'px' }}
       {...(list ? {} : camera.gestures)}
+      onDoubleClick={e => {
+        if (!free || !mayPost || list || (e.target as Element).closest('button, figure')) return
+        const frame = e.currentTarget.getBoundingClientRect()
+        open({ type: 'write', section: 0, point: {
+          x: coordinate((e.clientX - frame.left - x) / scale - 111),
+          y: coordinate((e.clientY - frame.top - y) / scale - 93),
+        } })
+      }}
       onDragOver={e => e.preventDefault()}
       onDrop={e => {
         e.preventDefault()
         if (host && !busy && e.dataTransfer.files.length) addImage(e.dataTransfer.files[0])
       }}>
+      {free && !notes.length && !backdrop && !images.length &&
+        <div className="free-start">
+          {presenting ? <>
+            <img src={sticker} alt="" />
+            <strong>{current.title === 'Board 1' ? board.title : current.title}</strong>
+            <p>{board.locked ? 'Posting is paused' : 'Add the first sticky from your phone.'}</p>
+          </> : mayPost ? <>
+            <button className="button primary" onClick={() => open({ type: 'write', section: 0 })}>
+              <StickyNote size={21}/>Add the first note
+            </button>
+            <p>{list ? 'Switch to Free-form to move notes around.' : 'Drag notes anywhere. Pinch or use + and − to zoom.'}</p>
+          </> : <p>No notes yet</p>}
+        </div>}
       <div ref={stage} className={list ? 'list-contents' : 'world'}
         style={list ? undefined : { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' }}>
-        {current.sections.map(({ title }, i) => {
+        {backdrop && <div className={'free-backdrop scene ' + (background ? 'photo' : current.theme)}
+          style={{ left: scene.x, top: scene.y, width: scene.width, height: scene.height }}>
+          {background && <>
+            <BoardPhoto access={access} boardId={boardId} image={background}/>
+            {host && <button className="icon-button" aria-label="Open background image" title={background.alt}
+              onClick={() => open({ type: 'photo', imageId: background.id })}><Expand size={19}/></button>}
+          </>}
+        </div>}
+        {notes.map(note => list
+          ? <button key={note.id} className={'sticky ' + note.color} onClick={() => open({ type: 'read', note })}>
+              <NotePaper note={note} />
+            </button>
+          : <FreeNote key={note.id} note={note} camera={camera} presenting={presenting}
+              movable={!busy && mayPost && (host || note.mine)} read={() => open({ type: 'read', note })}
+              move={p => save({ action: 'moveNote', id: note.id, ...p })} />)}
+        {!free && current.sections.map(({ title }, i) => {
           const notes = board.notes.filter(n => n.boardId === boardId && n.section === i)
           const key = 'section-' + i
           const rect = rects.sections[i]
@@ -160,7 +213,7 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
             {editable && handles(key, { section: i }, rect, true)}
           </section>
         })}
-        {current.images.map((image, i) => {
+        {images.map((image, i) => {
           const rect = rects.images[i]
           const target = { imageId: image.id }
           return <figure key={image.id} className="picture" style={{ ...position(image.id, rect), aspectRatio: image.ratio }}>
@@ -182,11 +235,11 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
         <button className="icon-button" aria-label="Fit board to screen" title="Fit board to screen" aria-pressed={camera.auto} onClick={camera.fit}><Maximize size={18}/></button>
       </div>}
       {host && <div className="host-tools">
-        <button title={current.theme === 'voyage' ? 'Sailing retro uses five landmarks' : 'Add section'}
+        {!free && <button title={current.theme === 'voyage' ? 'Sailing retro uses five landmarks' : 'Add section'}
           aria-label="Add section" disabled={current.theme === 'voyage' || current.sections.length >= 8}
-          onClick={() => open({ type: 'addSection', placement: next(432) })}><PanelsTopLeft /><span>Section</span></button>
+          onClick={() => open({ type: 'addSection', placement: next(432) })}><PanelsTopLeft /><span>Section</span></button>}
         <button title="Add image" aria-label="Add image" onClick={() => addImage()}><ImagePlus /><span>Image</span></button>
-        <button title="Arrange sections" aria-label="Arrange sections" onClick={() => open({ type: 'layout' })}><LayoutGrid /><span>Layout</span></button>
+        {!free && <button title="Arrange sections" aria-label="Arrange sections" onClick={() => open({ type: 'layout' })}><LayoutGrid /><span>Layout</span></button>}
       </div>}
       {mayPost && <button className="button primary quick-add" aria-label="New note" onClick={() => open({ type: 'write', section: 0 })}><Plus size={21}/><span>New note</span></button>}
     </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, Copy, Download, DoorOpen, LockKeyhole, LockKeyholeOpen, Pencil, Trash2, UserRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
+import { inviteLink } from './PresentationQR'
 import { Modal } from './ui'
 import { NoteEditor, NotePaper } from './CreativeNote'
 import { ThemeDialog } from './ThemePicker'
@@ -15,7 +16,7 @@ export type Dialog =
   | { type: 'addImage'; placement: Placement; file?: File }
   | { type: 'photo' | 'removeImage'; imageId: string }
   | { type: 'share' | 'settings' | 'leave' | 'end' }
-  | { type: 'write'; section: number; note?: Note }
+  | { type: 'write'; section: number; note?: Note; point?: { x: number; y: number } }
   | { type: 'read' | 'remove'; note: Note }
 
 interface Props {
@@ -33,8 +34,7 @@ interface Props {
 
 function Invite({ code, focus, onClose }: { code: string; focus?: CanvasBoard; onClose: () => void }) {
   const [status, setStatus] = useState<'copy' | 'copied' | 'manual'>('copy')
-  const link = location.origin + location.pathname + '#join=' + code +
-    (focus?.mode === 'fixed' && focus.theme !== 'meadow' ? '&theme=' + focus.theme : '')
+  const link = inviteLink(code, focus)
   const localOnly = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
   async function copy() {
     try {
@@ -60,7 +60,7 @@ export function RoomDialogs({ dialog, board, current, access, open, busy, save, 
   const warning = error && <p role="alert" className="error">{error}</p>
   const { host, locked } = board
   if (dialog.type === 'share') return <Invite code={board.code} focus={board.boards.find(b => b.id === board.focusBoardId)} onClose={close} />
-  if (dialog.type === 'write') return <NoteEditor {...{current, save, busy, error}} section={dialog.section} note={dialog.note} onClose={close} />
+  if (dialog.type === 'write') return <NoteEditor {...{board, current, save, busy, error}} section={dialog.section} point={dialog.point} note={dialog.note} onClose={close} />
   if (dialog.type === 'theme') return <ThemeDialog {...{access, current, save, busy, error}} section={dialog.section} onClose={close} />
   if (dialog.type === 'newBoard' || dialog.type === 'renameBoard' || dialog.type === 'layout' ||
       dialog.type === 'addSection' || dialog.type === 'renameSection') {
@@ -79,7 +79,8 @@ export function RoomDialogs({ dialog, board, current, access, open, busy, save, 
       {warning}
       {host && !presenting && current.backgroundId !== image.id &&
         <button className="text-button use-background" disabled={busy} onClick={() =>
-          save({ action: 'setTheme', boardId: current.id, mode: 'fixed', theme: current.theme === 'voyage' ? 'meadow' : current.theme, backgroundId: image.id })}>Use as fixed board background</button>}
+          save({ action: 'setTheme', boardId: current.id, mode: current.mode === 'freeform' ? 'freeform' : 'fixed',
+            theme: current.theme === 'voyage' && current.mode !== 'freeform' ? 'meadow' : current.theme, backgroundId: image.id })}>{current.mode === 'freeform' ? 'Use as board background' : 'Use as fixed board background'}</button>}
       {host && !presenting && <button className="text-button danger-text" onClick={() => open({ type: 'removeImage', imageId: image.id })}>
         <Trash2 size={17} />Remove image</button>}
     </Modal>
@@ -114,7 +115,7 @@ export function RoomDialogs({ dialog, board, current, access, open, busy, save, 
   if (dialog.type === 'read') {
     const note = board.notes.find(n => n.id === dialog.note.id)
     if (!note) return <Modal title="Note removed" onClose={close}><p>This note is no longer on the board.</p></Modal>
-    return <Modal title={current.sections[note.section].title} onClose={close} className="read-note">
+    return <Modal title={current.mode === 'freeform' ? current.title : current.sections[note.section].title} onClose={close} className="read-note">
       <div className={'sticky ' + note.color}>
         <NotePaper note={note} presenting={presenting} large />
       </div>

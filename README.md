@@ -6,13 +6,21 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 
 ## Run a session
 
-1. Choose **Create a session**, enter your name and a title, and add up to eight sections. Pick **Fixed sections** and a theme or **Free canvas** and a starting layout.
+1. Choose **Create a session**, enter your name and a title, then pick **Free-form** for an open board. To organize feedback into up to eight areas, pick **Fixed sections** or **Movable sections**.
 2. Select the room code to display a QR code or copy an invite link. Guests can also type the code and a nickname on the home page. The invitation can include the built-in theme name. Uploaded images and feedback stay out of the link.
-3. Use **Add note** in a section. Choose a color, lettering, paper, sticker and tape or a pin, or try **Shuffle**. Tap a posted note to read the full message. Guests can edit and remove their own notes. Hosts can remove any note or pause posting.
+3. Select **New note** or use **Add note** in a section. Use **Badge** to choose an icon and color for your nickname. Pick your ink, lettering, paper and trim. Add a sticker or tap the pencil to draw one. The next note starts with the same badge and styling, with room for a new drawing. Tap a posted note to read it in full. Guests can edit and remove their own notes. Hosts can remove any note or pause posting.
 4. In **Fixed sections**, drag the dotted grip to place your note, or focus it and use the arrow keys. Hosts can arrange anyone's notes. The positions adapt to the available space on each screen. Swipe across sections on a phone. The zoom buttons change the note size. Use **Theme** to change the board for everyone, or the palette on a section to give it a separate theme. Choose **Image**, upload a picture, then open its thumbnail and choose **Use as fixed board background**.
-5. Use the view buttons to switch between **Fixed sections**, **Canvas** and **List** on your own device. Phones start in List on free canvas boards. **Present** fills the display. On the canvas, pan, pinch to zoom or use Ctrl/Command and scroll. Select the percentage to reset zoom or the corners icon to fit. Hosts can drag handles to move and resize sections and pictures. **Layout** resets the section positions.
+5. On **Movable sections** boards, phones start in **List**. Switch to **Canvas** to see the layout. Hosts can drag handles to move and resize sections and pictures. **Layout** resets the section positions.
 6. **New board** creates a separate workspace and switches everyone to it. Use the tabs to revisit earlier boards. **Bring everyone here** takes the group to the selected board and sets it as the default for new arrivals. Notes in progress still go to their original board.
 7. Use **Download Markdown** in the host menu to keep a copy of the feedback, then **End session** to delete the boards, notes and images.
+
+### Free-form boards and TV displays
+
+[Start a free-form session](https://anthoniedeklerk78.github.io/retro/#freeform) or choose **Theme → Free-form** on an existing board. Pick a blank canvas or any backdrop, including **Sailing**. Existing sections are hidden until you switch back. A note added in free-form appears in the first section when you switch back.
+
+- Use **New note** for automatic spacing, or double-click a spot to post there. Drag a sticky anywhere, holding it near an edge to scroll further. Guests move their own notes and the host can move any note. Arrow keys nudge a focused sticky.
+- Drag open space to pan. Pinch or hold Ctrl or Command and scroll to zoom. **Fit board to screen** follows the group as notes spread out. Manual zoom or pan pauses automatic fitting on that device. **List** shows the full messages.
+- Choose **Present** or press **F** on the TV computer. The QR code opens the join form with the room code filled in. **Hide QR code** gives the board the entire display. Move the pointer or tap to reveal **Show QR code**, the board tabs and zoom controls. Press **F** or **Esc** to exit. If the browser declines native full screen, presentation fills the browser window.
 
 ### Sailing retro
 

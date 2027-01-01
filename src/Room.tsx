@@ -9,6 +9,8 @@ import { LivePointers } from './LivePointers'
 import { BoardTabs, type Surface } from './BoardTabs'
 import { BoardCanvas } from './BoardCanvas'
 import { Brand } from './ui'
+import { PresentationQR } from './PresentationQR'
+import './presentation.css'
 
 interface Props {
   access: Access
@@ -20,6 +22,7 @@ export function Room({ access, initial, exit }: Props) {
   const [board, setBoard] = useState(initial)
   const [disconnected, setDisconnected] = useState(false)
   const [presenting, setPresenting] = useState(false)
+  const [controls, setControls] = useState<'visible' | 'idle' | 'hidden'>('visible')
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [viewChoice, setView] = useState<Surface>()
   const [selection, setSelection] = useState<{ id: string; version: number } | null>(() => {
@@ -37,9 +40,10 @@ export function Room({ access, initial, exit }: Props) {
   const chosen = selection && selection.version === board?.focusVersion ? selection.id : board?.focusBoardId
   const current = board?.boards.find(b => b.id === chosen) ?? board?.boards[0]
   const editing = board?.boards.find(b => b.id === editingId) ?? current
-  const defaultView = current?.mode === 'fixed' ? 'fixed' : window.innerWidth < 700 ? 'list' : 'canvas'
+  const defaultView: Surface = current?.mode === 'fixed' ? 'fixed'
+    : current?.mode === 'freeform' || window.innerWidth >= 700 ? 'canvas' : 'list'
   const selectedView = viewChoice ?? defaultView
-  const view = presenting && selectedView === 'list' ? current?.mode ?? 'canvas' : selectedView
+  const view = presenting && selectedView === 'list' ? current?.mode === 'fixed' ? 'fixed' : 'canvas' : selectedView
   useEffect(() => setView(undefined), [current?.id, current?.mode, board?.focusVersion])
 
   useEffect(() => {
@@ -101,27 +105,49 @@ export function Room({ access, initial, exit }: Props) {
     }
   }, [access.code, access.token])
 
+  const canPresent = Boolean(current && !dialog)
   useEffect(() => {
-    if (!presenting) return
     function endFullscreen() {
       if (!document.fullscreenElement) setPresenting(false)
     }
-    function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setPresenting(false)
+    function shortcut(e: KeyboardEvent) {
+      if (!canPresent || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]')) return
+      if (e.key.toLowerCase() === 'f' || (presenting && e.key === 'Escape')) toggleDisplay()
     }
     document.addEventListener('fullscreenchange', endFullscreen)
-    window.addEventListener('keydown', escape)
+    window.addEventListener('keydown', shortcut)
     return () => {
       document.removeEventListener('fullscreenchange', endFullscreen)
-      window.removeEventListener('keydown', escape)
+      window.removeEventListener('keydown', shortcut)
     }
-  }, [presenting])
+  }, [presenting, canPresent])
+
+  // Deliberately hiding the controls leaves edge notes reachable even as the mouse moves.
+  const manuallyHidden = controls === 'hidden'
+  useEffect(() => {
+    if (!presenting || manuallyHidden || dialog) return
+    let timer: number
+    function wake() {
+      setControls('visible')
+      clearTimeout(timer)
+      timer = window.setTimeout(() => setControls('idle'), 3200)
+    }
+    wake()
+    const events = ['pointermove', 'pointerdown', 'keydown', 'focusin', 'wheel']
+    for (const event of events) window.addEventListener(event, wake, { capture: true, passive: true })
+    return () => {
+      clearTimeout(timer)
+      for (const event of events) window.removeEventListener(event, wake, true)
+    }
+  }, [presenting, manuallyHidden, dialog])
 
   function toggleDisplay() {
     if (presenting) {
       if (document.fullscreenElement) void document.exitFullscreen()
     } else {
       // The in-page display still works where native fullscreen is unavailable.
+      setControls('visible')
       void document.documentElement.requestFullscreen?.().catch(() => {})
     }
     setPresenting(!presenting)
@@ -147,7 +173,7 @@ export function Room({ access, initial, exit }: Props) {
         setLayoutKey(n => n + 1)
         setView('canvas')
       }
-      if (change.action === 'setTheme') setView(change.mode)
+      if (change.action === 'setTheme') setView(change.mode === 'freeform' ? 'canvas' : change.mode)
       if (change.action === 'focus') setNotice('Everyone has been brought to this board.')
       apply(result)
       setDisconnected(false)
@@ -166,37 +192,45 @@ export function Room({ access, initial, exit }: Props) {
   const noteCount = board.notes.filter(note => note.boardId === current.id).length
   const FixedView = current.theme === 'voyage' && !current.backgroundId && current.sections.length === 5 ? VoyageBoard : FixedBoard
   const boardProps = { board, access, current, presenting, busy, open, save }
-  return <main className={'room' + (presenting ? ' presenting' : '')}>
-    <header className="board-bar">
-      {!presenting && <Brand />}
-      <div className="room-heading">
-        <h1>{board.title}</h1>
-        <div className="stats">
-          <span className={disconnected ? 'connection offline' : 'connection'}>{disconnected ? 'Reconnecting…' : 'Live'}</span>
-          <span><UsersRound size={15} />{board.memberCount} joined</span>
-          <span><StickyNote size={15} />{noteCount} {noteCount === 1 ? 'note' : 'notes'}</span>
+  const controlsLabel = manuallyHidden ? 'Show presentation controls' : 'Hide presentation controls'
+  return <main className={'room' + (presenting ? ' presenting' : '')} data-controls={presenting ? controls : undefined}>
+    <div className="room-top">
+      <header className="board-bar">
+        {!presenting && <Brand />}
+        <div className="room-heading">
+          <h1>{board.title}</h1>
+          <div className="stats">
+            <span className={disconnected ? 'connection offline' : 'connection'}>{disconnected ? 'Reconnecting…' : 'Live'}</span>
+            <span><UsersRound size={15} />{board.memberCount} joined</span>
+            <span><StickyNote size={15} />{noteCount} {noteCount === 1 ? 'note' : 'notes'}</span>
+          </div>
         </div>
-      </div>
-      <div className="room-controls">
-        <div id="live-peers" />
-        <button className="code-button" title="Invite to session" aria-label={'Invite to session, room code ' + board.code} onClick={() => open({type:'share'})}>
-          <QrCode size={23} /><span>{board.code}</span>
-        </button>
-        <button className="button primary present-button" onClick={toggleDisplay} aria-label={presenting ? 'Exit presentation' : 'Present'}>
-          {presenting ? <Minimize2 size={20} /> : <Presentation size={20} />}<span>{presenting ? 'Exit' : 'Present'}</span>
-        </button>
-        {!presenting && <button className="icon-button" aria-label="Session menu" title="Session menu" onClick={() => open({type:'settings'})}><Ellipsis /></button>}
-      </div>
-    </header>
-    <BoardTabs {...{ board, current, view, select, open, presenting, busy, setView }}
-      focus={() => save({ action: 'focus', boardId: current.id })} />
-    {board.locked && <div className="pause-bar" role="status">
-      <LockKeyhole size={16} />Posting is paused
-      {board.host && !presenting && <button onClick={() => open({type:'settings'})}>Manage</button>}
-    </div>}
+        <div className="room-controls">
+          <div id="live-peers" />
+          <button className="code-button" title="Invite to session" aria-label={'Invite to session, room code ' + board.code} onClick={() => open({type:'share'})}>
+            <QrCode size={23} /><span>{board.code}</span>
+          </button>
+          <button className="button primary present-button" onClick={toggleDisplay} aria-label={presenting ? 'Exit presentation' : 'Present'}
+            title={presenting ? 'Exit presentation (Esc)' : 'Present full screen (F)'} aria-keyshortcuts={presenting ? 'Escape f' : 'f'}>
+            {presenting ? <Minimize2 size={20} /> : <Presentation size={20} />}<span>{presenting ? 'Exit' : 'Present'}</span>
+          </button>
+          {!presenting && <button className="icon-button" aria-label="Session menu" title="Session menu" onClick={() => open({type:'settings'})}><Ellipsis /></button>}
+        </div>
+      </header>
+      <BoardTabs {...{ board, current, view, select, open, presenting, busy, setView }}
+        focus={() => save({ action: 'focus', boardId: current.id })} />
+      {board.locked && <div className="pause-bar" role="status">
+        <LockKeyhole size={16} />Posting is paused
+        {board.host && !presenting && <button onClick={() => open({type:'settings'})}>Manage</button>}
+      </div>}
+    </div>
+    {presenting && <PresentationQR code={board.code} focus={board.boards.find(b => b.id === board.focusBoardId)} />}
+    {presenting && <button type="button" className="icon-button presentation-toggle"
+      title={controlsLabel} aria-label={controlsLabel} aria-expanded={!manuallyHidden}
+      onClick={() => setControls(manuallyHidden ? 'visible' : 'hidden')}><Ellipsis /></button>}
     {view === 'fixed'
       ? <FixedView key={current.id} {...boardProps} />
-      : <BoardCanvas key={[current.id, presenting, view, layoutKey].join('-')} list={view === 'list'} {...boardProps} />}
+      : <BoardCanvas key={[current.id, presenting, current.mode, view, layoutKey].join('-')} list={view === 'list'} {...boardProps} />}
     <LivePointers key={'live-' + current.id} channel={current.cursorChannel} name={board.name} surface={view} />
     {!dialog && (error || notice) && <button className="room-toast" role={error ? 'alert' : 'status'}
       onClick={() => { setError(''); setNotice('') }}>{error || notice}</button>}

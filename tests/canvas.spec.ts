@@ -46,7 +46,7 @@ test('boards keep separate feedback and share host-arranged sections and images'
   await host.goto('/#create')
   await host.getByLabel('Session title').fill('Field trip')
   await host.getByLabel('Your name').fill('Alex')
-  await button(host, 'Free canvas').click()
+  await button(host, 'Movable sections').click()
   await button(host, 'Start session').click()
   await host.getByRole('button', { name: /Invite to session/ }).click()
   const code = await host.getByRole('dialog').getByText(/^[A-Z0-9]{6}$/).innerText()

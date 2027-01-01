@@ -129,6 +129,7 @@
 .note-preview { margin: 12px 1px 8px; border-radius: 5px; }
 .note-preview .note-sheet { gap: 6px; }
 .note-preview textarea.message {
+  color: inherit;
   background: transparent;
   height: calc(4 * var(--step));
   border: 0;
@@ -138,7 +139,7 @@
   resize: none;
 }
 .note-preview textarea::placeholder { color: #211f31aa; }
-.note-preview .note-signature { min-height: var(--step); }
+.note-preview .note-signature { min-height: calc(var(--step) * 1.32); }
 .note-preview small { font-weight: 600; opacity: .72; }
 .note-preview:focus-within { outline: 2px solid var(--purple); outline-offset: 3px; }
 
@@ -223,4 +224,66 @@
   .note-options button { gap: 4px; }
   .note-options > div { gap: 4px; }
   .note-submit .button { padding: 0 8px; font-size: 15px; }
+}
+
+/* The author is part of the paper, including on a classroom display. */
+.note-signature { flex: none; min-width: 0; gap: 6px; }
+.note-signature .author {
+  display: inline-flex; align-items: center; gap: .35em; min-width: 0; max-width: 100%;
+  color: white; opacity: 1; font-weight: 750; font-size: 14px; line-height: 1.15; letter-spacing: -.01em;
+  padding: .19em .68em .19em .19em; border-radius: 1.25em; box-shadow: 0 1px 2px #211f3121;
+}
+.author-icon {
+  display: grid; place-items: center; flex: none; background: #fff; font-size: 1.15em;
+  width: 1.48em; height: 1.48em; line-height: 1; border-radius: 50%;
+}
+.author-name { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.note-paper[data-size="large"] .author { font-size: 16px; }
+.note-paper[data-size="large"] .author-name, .list-contents .author-name { white-space: normal; overflow-wrap: anywhere; }
+.presenting .note-signature .author { font-size: 16px; }
+.sail-deck .note-signature { gap: .3cqw; padding-right: .32cqw; }
+.sail-deck .note-signature .author { font-size: 1cqw; }
+.note-sticker { flex: none; }
+.note-sticker.hand-drawn { font-size: calc(var(--step) * 1.32); }
+.note-paper[data-size="large"] .note-sticker.hand-drawn { font-size: min(76px, 19vw); }
+.note-paper[data-font="serif"] .message { font: 600 calc(var(--step) * .69)/var(--step) Georgia, serif; }
+.note-options [data-font="serif"] { font: 600 15px Georgia, serif; }
+.edit-badge {
+  display: flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 7px 3px 3px;
+  border: 1px dashed #211f3166; border-radius: 24px;
+  background: #ffffff63; color: var(--ink); font-size: 13px; font-weight: 750;
+}
+.edit-badge:hover, .edit-badge[aria-expanded="true"] { border-color: var(--ink); background-color: #ffffffc9; }
+.edit-badge .author { font-size: 14px; }
+.note-preview small { color: var(--ink); font-size: 12px; white-space: nowrap; margin-left: auto; }
+.note-options button.ink-choice { border: 0; box-shadow: none; background: none; }
+.ink-choice span, .accent-grid span {
+  display: grid; place-items: center; width: min(30px, 94%); aspect-ratio: 1;
+  border-radius: 8px; color: white; font-size: 13px; text-transform: none; font-weight: 700;
+}
+.ink-choice[aria-pressed=true] span, .ink-choice:hover span, .accent-grid button[aria-pressed=true] span,
+.accent-grid button:hover span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.note-options .draw-sticker { color: var(--deep-purple); background: #f6f3ff; font-size: 24px; }
+.badge-picker { background: #f7f6fc; padding: 0 10px 12px; border-radius: 13px; }
+.design-heading { display: flex; align-items: center; justify-content: space-between; }
+.badge-picker p { font-size: 13px; line-height: 1.3; color: #514b64; margin-top: 6px; }
+.avatar-grid, .accent-grid { display: grid; gap: 4px; grid-template-columns: repeat(6, 1fr); }
+.accent-grid { grid-template-columns: repeat(8, 1fr); gap: 4px; margin: 9px 0 3px; }
+.avatar-grid button, .accent-grid button { display: grid; place-items: center; min-height: 38px; border-radius: 10px; }
+.avatar-grid button { background: #fff; font-size: 24px; border: 1px solid var(--line); }
+.avatar-grid button:hover, .avatar-grid [aria-pressed=true] { background: #ebe5ff; border-color: var(--purple); box-shadow: inset 0 0 0 1px var(--purple); }
+.accent-grid span { border-radius: 50%; }
+@media (max-width: 390px) {
+  .note-options [data-font] { font-size: 13px; }
+  .note-options [data-font="hand"] { font-size: 18px; }
+  .note-preview .note-sheet { padding-inline: 10px; }
+  .edit-badge { font-size: 12px; }
+  .avatar-grid button { font-size: 21px; }
+  .note-options .note-emoji { font-size: 18px; }
+}
+@media (max-height: 800px) {
+  .note-preview textarea.message { height: calc(3 * var(--step)); }
+}
+@media (max-height: 630px) {
+  .note-preview textarea.message { height: calc(2 * var(--step)); }
 }

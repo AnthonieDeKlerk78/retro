@@ -101,8 +101,25 @@ export function useCanvasView(area: Rect, list: boolean) {
     const next = delta === 0 ? 1 : view.scale < .15 && delta < 0 ? view.scale / 2 : Math.round((view.scale + delta) * 100) / 100
     change(zoomAt(view, clamp(next), center))
   }
+  // Follow a new note on a zoomed-in phone without moving an auto-fit TV.
+  function reveal(rect: Rect) {
+    const v = latest.current
+    const x = rect.x * v.scale + v.x, y = rect.y * v.scale + v.y
+    if (v.scale >= .6 && x >= 0 && y >= 0 &&
+        x + rect.width * v.scale <= size.width && y + rect.height * v.scale <= size.height) return
+    const scale = Math.min(Math.max(.85, v.scale), (size.width - 24) / rect.width, (size.height - 24) / rect.height)
+    if (scale > 0) change({
+      x: center.x - (rect.x + rect.width / 2) * scale,
+      y: center.y - (rect.y + rect.height / 2) * scale,
+      scale,
+    })
+  }
   return {
-    frame, view, gestures, zoom, limit, auto: !manual, fit: () => setManual(undefined),
+    frame, view, gestures, zoom, limit, reveal, auto: !manual, fit: () => setManual(undefined),
+    panBy(dx: number, dy: number) {
+      const v = latest.current
+      change({ ...v, x: v.x + dx, y: v.y + dy })
+    },
     freeze: () => change(view),
     center: { x: (center.x - view.x) / view.scale, y: (center.y - view.y) / view.scale },
   }

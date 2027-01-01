@@ -36,13 +36,14 @@ function NameField({ name, onChange }: { name: string; onChange: (name: string) 
   </label>
 }
 
-export function Lobby({ creating, voyage, sailingInvite, initialCode, enter, notice, resume }: {
-  creating: boolean; voyage: boolean; sailingInvite: boolean; initialCode: string; enter: (e: Entrance) => void; notice: string; resume?: string
+export function Lobby({ creating, voyage, freeform, sailingInvite, initialCode, enter, notice, resume }: {
+  creating: boolean; voyage: boolean; freeform: boolean; sailingInvite: boolean; initialCode: string; enter: (e: Entrance) => void; notice: string; resume?: string
 }) {
   const [code, setCode] = useState(initialCode)
   const [name, setName] = useState('')
   const [title, setTitle] = useState(voyage ? 'Sailing retro' : '')
-  const draft = useBoardDraft(['What went well?', 'What could be better?', 'New ideas'], 'fixed', voyage ? 'voyage' : 'meadow')
+  const draft = useBoardDraft(['What went well?', 'What could be better?', 'New ideas'],
+    freeform ? 'freeform' : 'fixed', freeform ? 'blank' : voyage ? 'voyage' : 'meadow')
   const { sections, layout, mode, theme } = draft.settings
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
