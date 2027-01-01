@@ -8,6 +8,8 @@ import { VoyageBoard } from './VoyageBoard'
 import { LivePointers } from './LivePointers'
 import { BoardTabs, type Surface } from './BoardTabs'
 import { BoardCanvas } from './BoardCanvas'
+import { noteRect } from './FreeNote'
+import { placeNewGuides } from './guides'
 import { Brand } from './ui'
 import { PresentationQR } from './PresentationQR'
 import './presentation.css'
@@ -166,6 +168,14 @@ export function Room({ access, initial, exit }: Props) {
     setBusy(true)
     setError('')
     try {
+      if (change.action === 'setTheme' && change.guides?.visible && board) {
+        const { boardId } = change
+        const target = board.boards.find(b => b.id === boardId)
+        if (target && !target.guides) {
+          const occupied = board.notes.filter(n => n.boardId === target.id).map(noteRect)
+          change = { ...change, guides: placeNewGuides(change.guides, occupied) }
+        }
+      }
       const result = await changeRoom(access, change)
       if (!active.current) return
       if ('ended' in result) return exit('Session ended. All boards, images and notes were deleted.', true)
@@ -173,7 +183,9 @@ export function Room({ access, initial, exit }: Props) {
         setLayoutKey(n => n + 1)
         setView('canvas')
       }
-      if (change.action === 'setTheme') setView(change.mode === 'freeform' ? 'canvas' : change.mode)
+      if (change.action === 'setTheme' && (change.mode !== 'freeform' || current?.mode !== 'freeform')) {
+        setView(change.mode === 'freeform' ? 'canvas' : change.mode)
+      }
       if (change.action === 'focus') setNotice('Everyone has been brought to this board.')
       apply(result)
       setDisconnected(false)

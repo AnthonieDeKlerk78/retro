@@ -47,3 +47,13 @@ test('multi-board export keeps notes in their own sections and only includes ima
   assert.match(markdown, /## Board 1.*### Questions \(0 notes\).*## Next day.*Team photo.*### Questions \(1 note\).*Why lava\?/s)
   assert.doesNotMatch(markdown, /secret-image-id/)
 })
+
+test('free-form exports keep notes together and list only visible prompts separately', () => {
+  const guides = { visible: true, labels: [{ title: 'Big ideas', x: 150, y: 200 }] }
+  const snapshot = { ...board, boards: [{ ...page, mode: 'freeform' as const, guides }] }
+  const markdown = boardMarkdown(snapshot)
+  assert.match(markdown, /## Prompts\n\n- Big ideas\n\n## Notes \(3 notes\).*Why lava.*Volcanoes.*Experiments/s)
+  assert.doesNotMatch(markdown, /Highlights|Questions/)
+  guides.visible = false
+  assert.doesNotMatch(boardMarkdown(snapshot), /Big ideas|Prompts/)
+})

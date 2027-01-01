@@ -4,11 +4,12 @@ import { fit, zoomAt, type Point, type Rect, type View } from './geometry'
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const mid = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-export function useCanvasView(area: Rect, list: boolean) {
+export function useCanvasView(area: Rect, list: boolean, onTap?: (point: Point) => void) {
   const frame = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [manual, setManual] = useState<View>()
   const points = useRef(new Map<number, Point>())
+  const tap = useRef<number | null>(null)
   const center = { x: size.width / 2, y: size.height / 2 }
   const fitted = fit(area, size.width, size.height)
   const view = manual ?? fitted
@@ -64,6 +65,7 @@ export function useCanvasView(area: Rect, list: boolean) {
       // Taps still activate a note or photograph. Capture on its button until
       // movement exceeds the tap threshold, then hand the drag to the canvas.
       const button = (e.target as Element).closest('button')
+      tap.current = onTap && !button && !points.current.size ? e.pointerId : null
       const el = button ?? e.currentTarget
       el.setPointerCapture(e.pointerId)
       points.current.set(e.pointerId, point(e))
@@ -76,6 +78,8 @@ export function useCanvasView(area: Rect, list: boolean) {
       if (!start) return
       const other = Array.from(points.current.values()).find(p => p !== start)
       const end = point(e)
+      if (tap.current === e.pointerId && dist(start, end) < 6) return
+      tap.current = null
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
         if (dist(start, end) < 6) return
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -91,7 +95,11 @@ export function useCanvasView(area: Rect, list: boolean) {
         change({ ...z, x: z.x + b.x - a.x, y: z.y + b.y - a.y })
       }
     },
-    onPointerUp(e: PointerEvent) { points.current.delete(e.pointerId) },
+    onPointerUp(e: PointerEvent) {
+      if (tap.current === e.pointerId && points.current.has(e.pointerId)) onTap?.(point(e))
+      tap.current = null
+      points.current.delete(e.pointerId)
+    },
     onPointerCancel(e: PointerEvent) { points.current.delete(e.pointerId) },
     onLostPointerCapture(e: PointerEvent) {
       if (e.target === e.currentTarget) points.current.delete(e.pointerId)

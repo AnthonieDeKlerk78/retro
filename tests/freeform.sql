@@ -142,4 +142,133 @@ begin
           from jsonb_to_recordset(snapshot->'notes') as n(x int,y int));
 end;
 $$;
+
+-- Labels are host-controlled decoration. Their placement is independent
+-- of real sections, and switching layouts does not destroy the settings.
+do $$
+declare
+  setup jsonb := '{"name":"Host","title":"Journey","mode":"freeform","theme":"voyage",
+    "sections":["A","B"],"guides":{"visible":true,"labels":[
+      {"title":"  Dreams  ","x":0,"y":0},{"title":"Island","x":1000000,"y":-1000000}]}}';
+  guides jsonb := jsonb_set(setup->'guides','{labels,0,title}','"Dreams"');
+  hidden jsonb := '{"visible":false,"labels":[{"title":"Try this","x":83,"y":200}]}';
+  host jsonb := public.board_request('create',setup);
+  target jsonb := jsonb_build_object('boardId',host #> '{board,boards,0,id}');
+  guest jsonb;
+  first_sections jsonb := host #> '{board,boards,0,sections}';
+  theme jsonb := target || '{"mode":"freeform","theme":"voyage"}';
+  toggle jsonb := theme || jsonb_build_object('guides',hidden);
+  other jsonb := jsonb_build_object('id',gen_random_uuid(),'mode','freeform','title','Other','guides',guides);
+  note jsonb := jsonb_build_object('id',gen_random_uuid(),'message','Imagine','color','yellow');
+  snapshot jsonb;
+  saved_notes jsonb;
+  revision jsonb;
+begin
+  assert host #> '{board,boards,0,guides}' = guides;
+  host := (host - 'board') || '{"clientVersion":2}';
+  guest := public.board_request('join', jsonb_build_object('code',host->'code','name','Kai'));
+  assert guest #> '{board,boards,0,guides}' = guides;
+  guest := guest - 'board';
+  perform pg_temp.expect_error('setTheme', guest || toggle);
+  perform pg_temp.expect_error('newBoard', guest || other);
+  perform pg_temp.expect_error('setTheme', host || toggle || '{"mode":"fixed","theme":"cork"}');
+  perform pg_temp.expect_error('newBoard', host || other || '{"mode":"canvas","layout":"rows","sections":["A"]}');
+  perform pg_temp.expect_error('add', host || note || toggle);
+
+  snapshot := public.board_request('add', guest || note);
+  assert snapshot #> '{boards,0,guides}' = guides;
+  assert snapshot #> '{notes,0}' @> '{"section":0,"x":-474,"y":-199}';
+  snapshot := public.board_request('moveNote', guest || note || '{"x":-111,"y":-93}');
+  assert snapshot #> '{notes,0}' @> '{"x":-111,"y":-93}';
+  snapshot := public.board_request('add', host || note || '{"x":0,"y":0}' ||
+    jsonb_build_object('id',gen_random_uuid()));
+  assert snapshot->'notes' @> '[{"x":0,"y":0}]';
+  saved_notes := snapshot->'notes';
+  revision := snapshot->'revision';
+  snapshot := public.board_request('setTheme', host || toggle);
+  assert snapshot->'notes' = saved_notes and snapshot #> '{boards,0,sections}' = first_sections;
+  assert snapshot #> '{boards,0,guides}' = hidden and snapshot->'revision' > revision;
+  assert public.board_request('read', guest || jsonb_build_object('revision',revision)) #> '{boards,0,guides}' = hidden;
+  assert public.board_request('read', host || jsonb_build_object('revision',snapshot->'revision')) = '{"unchanged":true}';
+  perform public.board_request('setTheme', host || target || '{"mode":"fixed","theme":"meadow"}');
+  snapshot := public.board_request('setTheme', host || theme);
+  assert snapshot #> '{boards,0,guides}' = hidden and snapshot->'notes' = saved_notes;
+  assert snapshot #> '{boards,0,sections}' = first_sections and snapshot->'sections' = setup->'sections';
+
+  snapshot := public.board_request('newBoard', host || other);
+  assert snapshot #> '{boards,1,guides}' = guides and snapshot #> '{boards,0,guides}' = hidden;
+  assert public.board_request('newBoard', host || other || jsonb_build_object('guides',hidden)) = snapshot;
+  snapshot := public.board_request('newBoard', host || (other - 'guides') || jsonb_build_object('id',gen_random_uuid()));
+  assert not (snapshot #> '{boards,2}' ? 'guides');
+  perform public.board_request('end',host);
+end;
+$$;
+
+do $$
+declare
+  setup jsonb := '{"name":"Host","title":"Journey","mode":"freeform"}';
+  label jsonb := '{"title":"Sun","x":0,"y":0}';
+  settings jsonb := jsonb_build_object('visible',true,'labels',jsonb_build_array(label));
+  invalid jsonb;
+begin
+  perform pg_temp.expect_error('create', setup || '{"mode":"canvas","sections":["A"]}' ||
+    jsonb_build_object('guides',settings));
+  for invalid in select value from jsonb_array_elements('[
+    null, false, [], {}, {"visible":true}, {"labels":[]}, {"visible":1,"labels":[]},
+    {"visible":false,"labels":null}, {"visible":true,"labels":[]}, {"visible":false,"labels":[null]}
+  ]') loop
+    perform pg_temp.expect_error('create', setup || jsonb_build_object('guides',invalid));
+  end loop;
+  perform pg_temp.expect_error('create', setup || jsonb_build_object('guides',settings || '{"visible":"true"}'));
+  perform pg_temp.expect_error('create', setup || jsonb_build_object('guides',settings || '{"width":20}'));
+  perform pg_temp.expect_error('create', setup || jsonb_build_object('guides',
+    jsonb_set(settings,'{labels}',(select jsonb_agg(label) from generate_series(1,9)))));
+  for invalid in select value from jsonb_array_elements('[
+    {"title":""},{"title":" "},{"title":2},{"x":null},{"y":false},
+    {"x":1.5},{"y":"9"},{"x":1000001},{"y":-1000001},{"section":0}
+  ]') loop
+    perform pg_temp.expect_error('create', setup || jsonb_build_object('guides',
+      jsonb_set(settings,'{labels,0}',label || invalid)));
+  end loop;
+  perform pg_temp.expect_error('create', setup || jsonb_build_object('guides',
+    jsonb_set(settings,'{labels,0,title}',to_jsonb(repeat('x',41)))));
+end;
+$$;
+
+-- Eight labels cover 48 slots, including all 24 in the initial rectangle.
+-- Automatic placement must expand, but toggling never moves existing notes.
+do $$
+declare
+  labels jsonb := (select jsonb_agg(jsonb_build_object('title','Guide','x',x,'y',y))
+    from generate_series(-1089,1089,726) x cross join generate_series(-212,212,424) y);
+  guides jsonb := jsonb_build_object('visible',true,'labels',labels);
+  host jsonb := public.board_request('create', '{"name":"Host","title":"Space","mode":"freeform"}'::jsonb
+    || jsonb_build_object('guides',guides));
+  theme jsonb := jsonb_build_object('boardId',host #> '{board,boards,0,id}','mode','freeform','theme','blank');
+  post jsonb := '{"message":"Hi","color":"green"}';
+  snapshot jsonb;
+  saved_notes jsonb;
+begin
+  host := host - 'board';
+  for i in 1..32 loop
+    snapshot := public.board_request('add',host || post || jsonb_build_object('id',gen_random_uuid()));
+  end loop;
+  assert (select count(distinct (x,y)) = 32 and count(x+y) = 32
+    from jsonb_to_recordset(snapshot->'notes') as n(x int,y int));
+  assert not exists (
+    select from jsonb_to_recordset(snapshot->'notes') as n(x int,y int)
+    join jsonb_to_recordset(labels) as l(x int,y int)
+      on n.x < l.x+180 and n.x+222 > l.x-180 and n.y < l.y+54 and n.y+186 > l.y-54
+  );
+  saved_notes := snapshot->'notes';
+  snapshot := public.board_request('setTheme',host || theme || jsonb_build_object('guides',guides || '{"visible":false}'));
+  assert snapshot->'notes' = saved_notes;
+  snapshot := public.board_request('add',host || post || jsonb_build_object('id',gen_random_uuid()));
+  assert snapshot->'notes' @> '[{"x":-232,"y":-199}]';
+  saved_notes := snapshot->'notes';
+  snapshot := public.board_request('setTheme',host || theme || jsonb_build_object('guides',guides));
+  assert snapshot->'notes' = saved_notes;
+  perform public.board_request('end',host);
+end;
+$$;
 reset role;

@@ -12,6 +12,44 @@
   background: var(--paper) radial-gradient(#d7d5cc 1.05px, transparent 1.25px) center / 12px 12px;
 }
 .theme-picker .scene.voyage { background-image: url('/themes/voyage.webp'); }
+.guide-options { margin-bottom: 16px; }
+.guide-options [role=switch] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 700;
+  letter-spacing: -.017em;
+}
+.guide-options [role=switch] span {
+  width: 44px;
+  border-radius: 14px;
+  padding: 3px;
+  background: #787584;
+}
+.guide-options [role=switch] span::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+}
+.guide-options [aria-checked=true] span { background: var(--purple); }
+.guide-options [aria-checked=true] span::before { margin-left: auto; }
+.guide-options .hint { margin: 0 0 14px; font-size: 14px; }
+.guide-options .section-field { margin-bottom: 7px; }
+.guide-options .section-field textarea {
+  display: block;
+  min-height: 43px;
+  height: auto;
+  field-sizing: content;
+  resize: none;
+  padding: 9px 12px;
+  line-height: 21px;
+}
 .mode-picker .sailing-choice {
   display: flex;
   grid-column: 1 / -1;
@@ -64,6 +102,9 @@
 }
 @media (min-width: 900px) {
   .create-panel .voyage-questions, .create-panel .backdrops { grid-area: 3 / 1 / 6 / 2; margin-bottom: 0; }
+  .create-panel .backdrops { align-self: start; }
+  .create-panel form:has(.guide-options) .board-options { grid-area: 1 / 2 / 3 / 3; }
+  .create-panel .guide-options { grid-area: 3 / 2 / 4 / 3; }
   .create-panel .theme-picker.backdrops .scene { height: 68px; }
   .create-panel form:has(.voyage-questions) .form-hint { align-self: end; }
   .create-panel form:has(.voyage-questions) button[type=submit] { align-self: end; }

@@ -4,6 +4,8 @@ export type Layout = 'columns' | 'rows' | 'grid'
 export const themes = ['meadow', 'ocean', 'cosmos', 'cork'] as const
 export type Theme = (typeof themes)[number] | 'voyage' | 'blank'
 export type BoardMode = 'fixed' | 'canvas' | 'freeform'
+export type GuideLabel = { title: string; x: number; y: number }
+export type Guides = { visible: boolean; labels: GuideLabel[] }
 export type NoteStyle = {
   font: 'hand' | 'round' | 'mono' | 'serif'
   paper: 'plain' | 'lines' | 'dots' | 'grid'
@@ -22,6 +24,7 @@ export interface CanvasBoard {
   id: string
   title: string
   sections: BoardSection[]
+  guides?: Guides
   images: BoardImage[]
   mode: BoardMode
   theme: Theme
@@ -70,10 +73,10 @@ export interface Entrance extends Access {
 
 export type Target = { section: number } | { imageId: string }
 export type Change =
-  | { action: 'newBoard'; id: string; title: string; sections: string[]; layout: Layout; mode?: BoardMode; theme?: Theme }
+  | { action: 'newBoard'; id: string; title: string; sections: string[]; layout: Layout; mode?: BoardMode; theme?: Theme; guides?: Guides }
   | { action: 'moveNote'; id: string; x: number; y: number }
   | { action: 'place'; id: string; left: number; top: number }
-  | { action: 'setTheme'; boardId: string; theme: Theme; mode: BoardMode; backgroundId?: string | null }
+  | { action: 'setTheme'; boardId: string; theme: Theme; mode: BoardMode; backgroundId?: string | null; guides?: Guides }
   | { action: 'sectionTheme'; boardId: string; section: number; theme: Theme | null }
   | { action: 'renameBoard'; boardId: string; title: string }
   | { action: 'focus'; boardId: string }
@@ -124,8 +127,8 @@ async function request<T>(action: string, payload: object): Promise<T> {
   }
 }
 
-export const createRoom = (name: string, title: string, sections: string[], layout: Layout, mode?: BoardMode, theme?: Theme) =>
-  request<Entrance>('create', { name, title, sections, layout, mode, theme })
+export const createRoom = (name: string, title: string, sections: string[], layout: Layout, mode?: BoardMode, theme?: Theme, guides?: Guides) =>
+  request<Entrance>('create', { name, title, sections, layout, mode, theme, guides })
 export const joinRoom = (name: string, code: string) => request<Entrance>('join', { name, code })
 export const readRoom = (access: Access, revision?: number) =>
   request<Board | { unchanged: true }>('read', { ...access, revision })

@@ -43,7 +43,7 @@ export function Modal({ title, onClose, children, className = '' }: {
 export function Help({ onClose }: { onClose: () => void }) {
   return <Modal title="How it works" onClose={onClose}>
     <ol className="instructions">
-      <li><div><b>Start a session</b><p>Choose sections or a free-form board. Hosts can add more boards and choose a picture for each backdrop.</p></div></li>
+      <li><div><b>Start a session</b><p>Choose a structured or free-form board. In free-form, turn on Show sections for movable prompts. Tap open space and choose Note here to place a sticky.</p></div></li>
       <li><div><b>Join the room</b><p>Scan the QR code or enter the room code. Use a nickname. Others on the board can see where you point or tap.</p></div></li>
       <li><div><b>Add a note</b><p>Tap +, write an idea and pick your badge. Choose a sticker or draw one with the pencil. On a free-form board, drag your sticky anywhere.</p></div></li>
       <li><div><b>See the big picture</b><p>Pinch to zoom or tap a note to read it. Choose Present for a full-screen board with a QR code you can hide once everyone joins.</p></div></li>

@@ -5,7 +5,7 @@ import { inviteLink } from './PresentationQR'
 import { Modal } from './ui'
 import { NoteEditor, NotePaper } from './CreativeNote'
 import { ThemeDialog } from './ThemePicker'
-import { type Board, type Change, type Note, type Access, type CanvasBoard, type Placement } from './rooms'
+import { colors, type Board, type Change, type Note, type Access, type CanvasBoard, type Placement } from './rooms'
 import { BoardSetup, type SetupDialog } from './BoardSetup'
 import { BoardPhoto, ImageUpload } from './BoardImages'
 import { downloadBoard } from './markdown'
@@ -15,7 +15,7 @@ export type Dialog =
   | { type: 'theme'; section?: number }
   | { type: 'addImage'; placement: Placement; file?: File }
   | { type: 'photo' | 'removeImage'; imageId: string }
-  | { type: 'share' | 'settings' | 'leave' | 'end' }
+  | { type: 'share' | 'settings' | 'leave' | 'end' | 'prompts' }
   | { type: 'write'; section: number; note?: Note; point?: { x: number; y: number } }
   | { type: 'read' | 'remove'; note: Note }
 
@@ -59,6 +59,18 @@ export function RoomDialogs({ dialog, board, current, access, open, busy, save, 
   const close = () => { if (!busy) open(null) }
   const warning = error && <p role="alert" className="error">{error}</p>
   const { host, locked } = board
+  if (dialog.type === 'prompts') {
+    const labels = current.mode === 'freeform' && current.guides?.visible ? current.guides.labels : []
+    return <Modal title="Section prompts" onClose={close}>
+      {labels.length > 0 ? <>
+        <p className="hint">Use these for inspiration. Your sticky can go anywhere.</p>
+        <ul className="guide-list">{labels.map((label, i) =>
+          <li key={i} className={colors[i % colors.length]}>{label.title}</li>)}</ul>
+      </> : <p>The host has hidden the prompts.</p>}
+      {(host || !locked) && <button className="button primary wide"
+        onClick={() => open({ type: 'write', section: 0 })}>New note</button>}
+    </Modal>
+  }
   if (dialog.type === 'share') return <Invite code={board.code} focus={board.boards.find(b => b.id === board.focusBoardId)} onClose={close} />
   if (dialog.type === 'write') return <NoteEditor {...{board, current, save, busy, error}} section={dialog.section} point={dialog.point} note={dialog.note} onClose={close} />
   if (dialog.type === 'theme') return <ThemeDialog {...{access, current, save, busy, error}} section={dialog.section} onClose={close} />

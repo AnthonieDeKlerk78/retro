@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Columns3, LayoutGrid, Plus, Rows3, X } from 'lucide-react'
-import { ModePicker, ThemePicker } from './ThemePicker'
+import { Columns3, LayoutGrid, Rows3 } from 'lucide-react'
+import { GuideFields, ModePicker, SectionList, ThemePicker, useGuideDraft } from './ThemePicker'
 import { Modal } from './ui'
 import { noteId, type CanvasBoard, type BoardMode, type Theme, type Change, type Layout, type Placement } from './rooms'
 import { landmarks } from './voyage'
@@ -31,18 +31,23 @@ export function useBoardDraft(initial: string[], initialMode: BoardMode, initial
   const [view, setView] = useState<BoardMode | 'voyage'>(initialMode === 'fixed' && initialTheme === 'voyage' ? 'voyage' : initialMode)
   const voyage = view === 'voyage'
   const freeform = view === 'freeform'
+  const voyageTitles = questions.map((q, i) => landmarks[i].name + ' · ' + q.trim())
+  const changedQuestions = questions.some((q, i) => q !== landmarks[i].question)
+  const changedSections = sections.length !== initial.length || sections.some((s, i) => s !== initial[i])
+  const prompts = useGuideDraft(backdrop, changedQuestions && backdrop === 'voyage' ? voyageTitles : changedSections ? sections : undefined)
   const settings = {
     mode: view === 'voyage' ? 'fixed' as const : view,
     theme: freeform ? backdrop : voyage ? 'voyage' as const : theme,
     layout: freeform ? 'columns' as const : layout,
-    sections: freeform ? ['Notes'] : voyage ? questions.map((q, i) => landmarks[i].name + ' · ' + q.trim()) : sections.map(s => s.trim()),
+    sections: freeform ? ['Notes'] : voyage ? voyageTitles : sections.map(s => s.trim()),
+    ...(freeform && prompts.guides && { guides: prompts.guides }),
   }
-  const valid = freeform || (voyage ? questions : sections).every(value => value.trim())
+  const valid = freeform ? prompts.valid : (voyage ? questions : sections).every(value => value.trim())
   function selectView(next: BoardMode | 'voyage') {
     if (voyage && next === 'freeform') setBackdrop('voyage')
     setView(next)
   }
-  return { settings, valid, view, selectView, sections, setSections, questions, setQuestions, setTheme, setBackdrop, setLayout }
+  return { settings, valid, view, selectView, sections, setSections, questions, setQuestions, setTheme, setBackdrop, setLayout, prompts }
 }
 
 export function SectionFields({ draft }: { draft: ReturnType<typeof useBoardDraft> }) {
@@ -52,27 +57,21 @@ export function SectionFields({ draft }: { draft: ReturnType<typeof useBoardDraf
       <ModePicker mode={view} setMode={selectView} onSail={() => selectView('voyage')} />
       {view === 'fixed' && <ThemePicker theme={settings.theme} setTheme={setTheme} />}
       {view === 'canvas' && <LayoutPicker layout={settings.layout} setLayout={setLayout} />}
-      {view === 'freeform' && <p className="hint">Everyone can add sticky notes and drag them anywhere on the board. Pan and zoom for more space.</p>}
     </div>
-    {view === 'freeform' ? <ThemePicker freeform theme={settings.theme} setTheme={setBackdrop} />
-    : view === 'voyage' ? <fieldset className="voyage-questions">
+    {view === 'freeform' ? <>
+      <ThemePicker freeform theme={settings.theme} setTheme={setBackdrop} />
+      <GuideFields draft={draft.prompts} />
+    </> : view === 'voyage' ? <fieldset className="voyage-questions">
       <legend>Landmark questions</legend>
       {landmarks.map(({ name, question }, i) => <label key={name}>
         <span>{name}</span>
         <textarea rows={2} value={questions[i]} placeholder={question} required maxLength={40 - name.length - 3}
           aria-label={name + ' question'} onChange={e => setQuestions(questions.map((q, index) => index === i ? e.target.value : q))} />
       </label>)}
-    </fieldset> : <fieldset className="section-list">
-      <legend>Board sections <small>{sections.length} / 8</small></legend>
-      {sections.map((section, i) => <div className="section-field" key={i}>
-        <span className="section-number">{i + 1}</span>
-        <input value={section} aria-label={'Section ' + (i + 1)} placeholder="Section title" required maxLength={40}
-          onChange={e => setSections(sections.map((s, index) => index === i ? e.target.value : s))} />
-        <button className="icon-button" type="button" aria-label={'Remove section ' + (i + 1)} disabled={sections.length === 1}
-          onClick={() => setSections(sections.filter((_, index) => index !== i))}><X size={18} /></button>
-      </div>)}
-      {sections.length < 8 && <button className="text-button" type="button" onClick={() => setSections([...sections, ''])}><Plus size={19} /> Add section</button>}
-    </fieldset>}
+    </fieldset> : <SectionList titles={sections}
+      rename={(i, title) => setSections(sections.map((s, index) => index === i ? title : s))}
+      remove={i => setSections(sections.filter((_, index) => index !== i))}
+      add={() => setSections([...sections, ''])} />}
   </>
 }
 

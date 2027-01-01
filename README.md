@@ -16,9 +16,12 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 
 ### Free-form boards and TV displays
 
-[Start a free-form session](https://anthoniedeklerk78.github.io/retro/#freeform) or choose **Theme → Free-form** on an existing board. Pick a blank canvas or any backdrop, including **Sailing**. Existing sections are hidden until you switch back. A note added in free-form appears in the first section when you switch back.
+[Start a free-form session](https://anthoniedeklerk78.github.io/retro/#freeform) or choose **Theme → Free-form** on an existing board. Pick a blank canvas or any backdrop, including **Sailing**.
 
-- Use **New note** for automatic spacing, or double-click a spot to post there. Drag a sticky anywhere, holding it near an edge to scroll further. Guests move their own notes and the host can move any note. Arrow keys nudge a focused sticky.
+- **Show sections** starts off. Turn it on to add up to eight floating headings. On the sailing backdrop, the five questions appear by their landmarks. Hosts can drag headings, tap one to edit the prompts, or use **Show sections** and **Hide sections** on the toolbar, including during a presentation. Everyone sees the same headings. When zoomed out, use **Read prompts** to see the full text.
+- Headings never collect or move notes. The Markdown export lists visible prompts separately from the feedback. Switching back to a structured view restores the original sections. Notes added in free-form appear in the first section in that view.
+
+- Tap open space and choose **Note here**, double-click a spot, or use **New note** for automatic spacing. Drag a sticky anywhere, holding it near an edge to scroll further. Guests move their own notes and the host can move any note. Arrow keys nudge a focused sticky.
 - Drag open space to pan. Pinch or hold Ctrl or Command and scroll to zoom. **Fit board to screen** follows the group as notes spread out. Manual zoom or pan pauses automatic fitting on that device. **List** shows the full messages.
 - Choose **Present** or press **F** on the TV computer. The QR code opens the join form with the room code filled in. **Hide QR code** gives the board the entire display. Move the pointer or tap to reveal **Show QR code**, the board tabs and zoom controls. Press **F** or **Esc** to exit. If the browser declines native full screen, presentation fills the browser window.
 

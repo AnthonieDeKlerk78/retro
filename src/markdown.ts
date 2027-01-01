@@ -22,8 +22,13 @@ export function boardMarkdown(board: Board): string {
     if (grouped || page.title !== 'Board 1') blocks.push('## ' + label(page.title))
     for (const image of page.images) blocks.push('**Image** · ' + label(image.alt))
     const heading = grouped || page.title !== 'Board 1' ? '### ' : '## '
-    page.sections.forEach(({ title }, i) => {
-      const notes = board.notes.filter(note => note.boardId === page.id && note.section === i)
+    const free = page.mode === 'freeform'
+    if (free && page.guides?.visible) {
+      blocks.push(heading + 'Prompts', page.guides.labels.map(g => '- ' + label(g.title)).join('\n'))
+    }
+    const groups = free ? [{ title: 'Notes' }] : page.sections
+    groups.forEach(({ title }, i) => {
+      const notes = board.notes.filter(note => note.boardId === page.id && (free || note.section === i))
       blocks.push(heading + label(title) + ' (' + count(notes.length) + ')')
       for (const note of notes) {
         blocks.push('**' + labels[note.color] + ' · ' + label(note.name) + '**')

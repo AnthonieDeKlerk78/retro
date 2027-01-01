@@ -44,7 +44,7 @@ export function Lobby({ creating, voyage, freeform, sailingInvite, initialCode, 
   const [title, setTitle] = useState(voyage ? 'Sailing retro' : '')
   const draft = useBoardDraft(['What went well?', 'What could be better?', 'New ideas'],
     freeform ? 'freeform' : 'fixed', freeform ? 'blank' : voyage ? 'voyage' : 'meadow')
-  const { sections, layout, mode, theme } = draft.settings
+  const { sections, layout, mode, theme, guides } = draft.settings
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -54,12 +54,12 @@ export function Lobby({ creating, voyage, freeform, sailingInvite, initialCode, 
     if (!creating && code.length !== 6) return setError('Enter the 6-character code from your host.')
     if (!name.trim()) return setError('Enter a name or nickname.')
     if (creating && !title.trim()) return setError('Give your session a title.')
-    if (creating && !draft.valid) return setError(theme === 'voyage' ? 'Give each landmark a question.' : 'Name each section or remove the empty ones.')
+    if (creating && !draft.valid) return setError(draft.view === 'voyage' ? 'Give each landmark a question.' : 'Name each section or remove the empty ones.')
     setError('')
     setBusy(true)
     try {
       const result = creating
-        ? await createRoom(name.trim(), title.trim(), sections, layout, mode, theme)
+        ? await createRoom(name.trim(), title.trim(), sections, layout, mode, theme, guides)
         : await joinRoom(name.trim(), code)
       enter(result)
     } catch (err) {

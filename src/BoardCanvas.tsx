@@ -1,12 +1,14 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { ArrowDownRight, Expand, GripVertical, ImagePlus, LayoutGrid, Maximize, Minus, Move, PanelsTopLeft, Pencil, Plus, StickyNote } from 'lucide-react'
-import { colors, type Access, type Board, type CanvasBoard, type Change, type Placement, type Target } from './rooms'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { ArrowDownRight, Expand, GripVertical, ImagePlus, LayoutGrid, Maximize, Minus, Move, PanelsTopLeft, Pencil, Plus, StickyNote, Tags } from 'lucide-react'
+import { colors, type Access, type Board, type CanvasBoard, type Change, type Guides, type Placement, type Target } from './rooms'
 import { NotePaper } from './CreativeNote'
 import { BoardPhoto } from './BoardImages'
 import type { Dialog } from './RoomDialogs'
-import { bounds, coordinate, freeSpace, objects, type Rect } from './geometry'
+import { bounds, coordinate, freeSpace, objects, type Point, type Rect } from './geometry'
 import { useCanvasView } from './useCanvasView'
 import { FreeNote, noteRect } from './FreeNote'
+import { SectionGuide } from './SectionGuide'
+import { freshGuides, guideRect } from './guides'
 import sticker from '/sticky.svg'
 import './freeform.css'
 
@@ -50,17 +52,27 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
   const boardId = current.id
   const free = current.mode === 'freeform'
   const notes = free ? board.notes.filter(n => n.boardId === boardId) : []
+  const labels = free && current.guides?.visible ? current.guides.labels : []
+  const guideAction = labels.length ? 'Hide sections' : 'Show sections'
   const background = free && current.images.find(image => image.id === current.backgroundId)
   const images = current.images.filter(image => list || image !== background)
   const rects = objects({ ...current, images }, heights)
-  const items = [...rects.sections, ...rects.images, ...notes.map(noteRect)]
+  const items = [...rects.sections, ...rects.images, ...notes.map(noteRect), ...labels.map(guideRect)]
   const backdrop = free && !list && (background || current.theme !== 'blank')
   const backdropHeight = background ? 1600 / background.ratio : 900
   const scene = { x: -800, y: -backdropHeight / 2, width: 1600, height: backdropHeight }
-  const area = backdrop ? bounds([...items, scene]) : items.length ? bounds(items)
-    : { x: -320, y: -200, width: 640, height: 400 }
-  const camera = useCanvasView(area, list)
+  const start = { x: -320, y: -200, width: 640, height: 400 }
+  const area = backdrop ? bounds([...items, scene]) : !items.length ? start
+    : labels.length && !notes.length ? bounds([...items, start]) : bounds(items)
+  const [spot, setSpot] = useState<Point>()
+  const camera = useCanvasView(area, list, free && mayPost ? setSpot : undefined)
   const { x, y, scale } = camera.view
+  useEffect(() => setSpot(undefined), [x, y, scale])
+  useEffect(() => {
+    if (!spot) return
+    const timer = window.setTimeout(() => setSpot(undefined), 5000)
+    return () => clearTimeout(timer)
+  }, [spot])
   const latestMine = notes.findLast(note => note.mine)
   const previousId = useRef(latestMine?.id)
   useLayoutEffect(() => {
@@ -141,6 +153,21 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
   function addImage(file?: File) {
     open({ type: 'addImage', file, placement: next(420) })
   }
+  function updateGuides(guides: Guides) {
+    return save({ action: 'setTheme', boardId, mode: 'freeform', theme: current.theme,
+      backgroundId: current.backgroundId, guides })
+  }
+  function toggleGuides() {
+    const guides = current.guides ?? freshGuides(current.theme, current.sections.map(s => s.title))
+    void updateGuides({ ...guides, visible: !guides.visible })
+  }
+  function writeHere(point: Point) {
+    setSpot(undefined)
+    open({ type: 'write', section: 0, point: {
+      x: coordinate((point.x - x) / scale - 111),
+      y: coordinate((point.y - y) / scale - 93),
+    } })
+  }
 
   const dot = scale * 24 * (scale < .25 ? 4 : scale < .55 ? 2 : 1)
   return <>
@@ -148,20 +175,30 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
       data-surface={list ? 'list' : 'canvas'} data-canvas={list ? undefined : true}
       style={list ? undefined : { backgroundSize: dot + 'px ' + dot + 'px', backgroundPosition: x + 'px ' + y + 'px' }}
       {...(list ? {} : camera.gestures)}
+      onPointerDownCapture={e => {
+        if (spot && !(e.target as Element).closest('.note-here')) setSpot(undefined)
+      }}
       onDoubleClick={e => {
         if (!free || !mayPost || list || (e.target as Element).closest('button, figure')) return
         const frame = e.currentTarget.getBoundingClientRect()
-        open({ type: 'write', section: 0, point: {
-          x: coordinate((e.clientX - frame.left - x) / scale - 111),
-          y: coordinate((e.clientY - frame.top - y) / scale - 93),
-        } })
+        writeHere({ x: e.clientX - frame.left, y: e.clientY - frame.top })
       }}
       onDragOver={e => e.preventDefault()}
       onDrop={e => {
         e.preventDefault()
         if (host && !busy && e.dataTransfer.files.length) addImage(e.dataTransfer.files[0])
       }}>
-      {free && !notes.length && !backdrop && !images.length &&
+      {spot && mayPost && <div className="note-spot" style={{ left: spot.x, top: spot.y }}>
+        <button className="note-here" onClick={() => writeHere(spot)}
+          style={{ top: spot.y < 65 ? 12 : -58, left: Math.max(-spot.x + 6, Math.min(-62, camera.frame.current!.clientWidth - spot.x - 130)) }}>
+          <Plus size={17}/>Note here
+        </button>
+      </div>}
+      {!list && !presenting && labels.length > 0 && scale < .55 && !spot &&
+        <button type="button" className="read-prompts" onClick={() => open({ type: 'prompts' })}>
+          <Tags size={17}/>Read prompts
+        </button>}
+      {!spot && free && !notes.length && !backdrop && !images.length && !labels.length &&
         <div className="free-start">
           {presenting ? <>
             <img src={sticker} alt="" />
@@ -171,10 +208,10 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
             <button className="button primary" onClick={() => open({ type: 'write', section: 0 })}>
               <StickyNote size={21}/>Add the first note
             </button>
-            <p>{list ? 'Switch to Free-form to move notes around.' : 'Drag notes anywhere. Pinch or use + and − to zoom.'}</p>
+            <p>{list ? 'Switch to Free-form to move notes around.' : 'Tap anywhere to place a sticky, then drag it to move.'}</p>
           </> : <p>No notes yet</p>}
         </div>}
-      <div ref={stage} className={list ? 'list-contents' : 'world'}
+      <div ref={stage} className={list ? 'list-contents' : 'world'} data-compact-guides={scale < .42 || undefined}
         style={list ? undefined : { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' }}>
         {backdrop && <div className={'free-backdrop scene ' + (background ? 'photo' : current.theme)}
           style={{ left: scene.x, top: scene.y, width: scene.width, height: scene.height }}>
@@ -184,6 +221,12 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
               onClick={() => open({ type: 'photo', imageId: background.id })}><Expand size={19}/></button>}
           </>}
         </div>}
+        {list && labels.length > 0 && <ul className="guide-list" aria-label="Section prompts">
+          {labels.map((label, i) => <li key={i} className={colors[i % colors.length]}>{label.title}</li>)}
+        </ul>}
+        {!list && labels.map((label, i) => <SectionGuide key={i} label={label} index={i}
+          camera={camera} host={host} busy={busy} edit={() => open({ type: 'theme' })}
+          move={p => updateGuides({ visible: true, labels: labels.map((l, j) => i === j ? { ...l, ...p } : l) })} />)}
         {notes.map(note => list
           ? <button key={note.id} className={'sticky ' + note.color} onClick={() => open({ type: 'read', note })}>
               <NotePaper note={note} />
@@ -234,11 +277,15 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
         <span className="rule" />
         <button className="icon-button" aria-label="Fit board to screen" title="Fit board to screen" aria-pressed={camera.auto} onClick={camera.fit}><Maximize size={18}/></button>
       </div>}
-      {host && <div className="host-tools">
+      {(host || (board.host && free)) && <div className="host-tools">
+        {free && <button className="toggle-guides" aria-label={guideAction} title={guideAction + ' for everyone'}
+          aria-pressed={!!labels.length} disabled={busy} onClick={toggleGuides}>
+          <Tags/><span>{guideAction}</span>
+        </button>}
         {!free && <button title={current.theme === 'voyage' ? 'Sailing retro uses five landmarks' : 'Add section'}
           aria-label="Add section" disabled={current.theme === 'voyage' || current.sections.length >= 8}
           onClick={() => open({ type: 'addSection', placement: next(432) })}><PanelsTopLeft /><span>Section</span></button>}
-        <button title="Add image" aria-label="Add image" onClick={() => addImage()}><ImagePlus /><span>Image</span></button>
+        {host && <button title="Add image" aria-label="Add image" onClick={() => addImage()}><ImagePlus /><span>Image</span></button>}
         {!free && <button title="Arrange sections" aria-label="Arrange sections" onClick={() => open({ type: 'layout' })}><LayoutGrid /><span>Layout</span></button>}
       </div>}
       {mayPost && <button className="button primary quick-add" aria-label="New note" onClick={() => open({ type: 'write', section: 0 })}><Plus size={21}/><span>New note</span></button>}
