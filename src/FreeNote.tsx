@@ -6,8 +6,9 @@ import type { Note } from './rooms'
 import type { useCanvasView } from './useCanvasView'
 
 // Match the size used to find open spaces in place_free_notes.
+export const stickySize = { width: 112, height: 94 }
 export function noteRect(note: Note) {
-  return { x: note.x ?? 0, y: note.y ?? 0, width: 222, height: 186 }
+  return { x: note.x ?? 0, y: note.y ?? 0, ...stickySize }
 }
 
 export function FreeNote({ note, camera, movable, presenting, read, move }: {
@@ -21,6 +22,6 @@ export function FreeNote({ note, camera, movable, presenting, read, move }: {
     data-movable={movable} title={movable ? 'Drag to move · Tap to read · Arrow keys to nudge' : 'Read note'}
     {...handlers}>
     <NotePaper note={note} presenting={presenting} />
-    {movable && <GripHorizontal className="free-grip" size={18} />}
+    {movable && <GripHorizontal className="free-grip" size={10} />}
   </button>
 }

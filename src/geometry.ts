@@ -43,6 +43,17 @@ export function fit(area: Rect, width: number, height: number): View {
   }
 }
 
+// Fill a phone with the artwork without stretching it. The overhanging
+// edges remain part of the board and are reachable by panning.
+export function coverView(area: Rect, width: number, height: number): View {
+  const scale = Math.max(width / area.width, height / area.height)
+  return {
+    x: width / 2 - (area.x + area.width / 2) * scale,
+    y: height / 2 - (area.y + area.height / 2) * scale,
+    scale,
+  }
+}
+
 export function zoomAt(view: View, scale: number, origin: Point): View {
   const factor = scale / view.scale
   return {

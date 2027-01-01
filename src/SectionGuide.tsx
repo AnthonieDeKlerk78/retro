@@ -4,9 +4,10 @@ import type { Point } from './geometry'
 import type { useCanvasView } from './useCanvasView'
 import { useFreeDrag } from './useFreeDrag'
 
-export function SectionGuide({ label, index, camera, host, busy, move, edit }: {
+export function SectionGuide({ label, index, camera, host, busy, move, edit, read }: {
   label: GuideLabel; index: number; camera: ReturnType<typeof useCanvasView>
   host: boolean; busy: boolean; move: (p: Point) => Promise<void>; edit: () => void
+  read?: () => void
 }) {
   const { pos, dragging, handlers } = useFreeDrag(label, camera, host && !busy, move, edit)
   const [title, ...subtitle] = label.title.split(' · ')
@@ -21,6 +22,6 @@ export function SectionGuide({ label, index, camera, host, busy, move, edit }: {
           title="Drag or use arrow keys to move · Tap to edit sections" disabled={busy} {...handlers}>
           <GripVertical size={20} />{content}
         </button>
-      : content}
+      : read ? <button className="read-guide" type="button" aria-label={label.title} onClick={read}>{content}</button> : content}
   </h2>
 }

@@ -30,6 +30,7 @@ interface Props {
   leave: () => void
   save: (change: Change) => void
   presenting: boolean
+  phone: boolean
 }
 
 function Invite({ code, focus, onClose }: { code: string; focus?: CanvasBoard; onClose: () => void }) {
@@ -55,7 +56,7 @@ function Invite({ code, focus, onClose }: { code: string; focus?: CanvasBoard; o
   </Modal>
 }
 
-export function RoomDialogs({ dialog, board, current, access, open, busy, save, error, leave, presenting }: Props) {
+export function RoomDialogs({ dialog, board, current, access, open, busy, save, error, leave, presenting, phone }: Props) {
   const close = () => { if (!busy) open(null) }
   const warning = error && <p role="alert" className="error">{error}</p>
   const { host, locked } = board
@@ -72,7 +73,7 @@ export function RoomDialogs({ dialog, board, current, access, open, busy, save, 
     </Modal>
   }
   if (dialog.type === 'share') return <Invite code={board.code} focus={board.boards.find(b => b.id === board.focusBoardId)} onClose={close} />
-  if (dialog.type === 'write') return <NoteEditor {...{board, current, save, busy, error}} section={dialog.section} point={dialog.point} note={dialog.note} onClose={close} />
+  if (dialog.type === 'write') return <NoteEditor {...{board, current, save, busy, error, phone}} section={dialog.section} point={dialog.point} note={dialog.note} onClose={close} />
   if (dialog.type === 'theme') return <ThemeDialog {...{access, current, save, busy, error}} section={dialog.section} onClose={close} />
   if (dialog.type === 'newBoard' || dialog.type === 'renameBoard' || dialog.type === 'layout' ||
       dialog.type === 'addSection' || dialog.type === 'renameSection') {

@@ -10,13 +10,16 @@ import './fixed.css'
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max))
 
-function PinCard({ note, origin, layout, scale, board, presenting, busy, save, open }: BoardProps & {
+function PinCard({ note, origin, layout, scale, board, presenting, phone, busy, save, open }: BoardProps & {
   note: Note; origin: Pin; layout: ReturnType<typeof arrangePins>; scale: number
 }) {
   const start = useRef<{ x: number; y: number; scroll: number; frame: HTMLElement; id: number } | null>(null)
+  const moved = useRef(false)
   const [preview, setPreview] = useState<Pin>()
   const { rangeX, rangeY, cardWidth } = layout
   const p = preview ?? origin
+  const movable = !presenting && (board.host || (note.mine && !board.locked))
+  const directDrag = phone && movable
 
   function move(x: number, y: number) {
     return { x: clamp(x, rangeX), y: clamp(y, rangeY) }
@@ -27,14 +30,17 @@ function PinCard({ note, origin, layout, scale, board, presenting, busy, save, o
     setPreview(undefined)
   }
   function begin(e: PointerEvent<HTMLButtonElement>) {
-    if (busy || e.button !== 0 || start.current) return
+    if (busy || !e.isPrimary || e.button !== 0 || start.current) return
+    moved.current = false
     const frame = e.currentTarget.closest<HTMLElement>('.pin-scroll')!
     e.currentTarget.setPointerCapture(e.pointerId)
     start.current = { x: e.clientX, y: e.clientY, scroll: frame.scrollTop, frame, id: e.pointerId }
   }
   function drag(e: PointerEvent<HTMLButtonElement>) {
     const d = start.current
-    if (!d || d.id !== e.pointerId) return
+    if (!d || d.id !== e.pointerId || busy) return
+    if (directDrag && !moved.current && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return
+    moved.current = true
     const rect = d.frame.getBoundingClientRect()
     if (e.clientY < rect.top + 28) d.frame.scrollTop -= 12
     if (e.clientY > rect.bottom - 28) d.frame.scrollTop += 12
@@ -44,18 +50,23 @@ function PinCard({ note, origin, layout, scale, board, presenting, busy, save, o
   function end(e: PointerEvent<HTMLButtonElement>) {
     if (start.current?.id !== e.pointerId) return
     start.current = null
-    if (preview && e.type === 'pointerup') void place(preview)
+    if (preview && movable && !busy && e.type === 'pointerup') void place(preview)
     else setPreview(undefined)
   }
+  const gestures = { onPointerDown: begin, onPointerMove: drag, onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end }
   return <div data-note-id={note.id} className={'pin-card' + (preview ? ' dragging' : '')}
     style={{ left: pinInset + p.x, top: pinInset + p.y, width: cardWidth }}>
-    <button className={'sticky ' + note.color} onClick={() => open({ type: 'read', note })}>
+    <button className={'sticky ' + note.color} data-movable={directDrag}
+      {...(directDrag ? gestures : {})} onClick={e => {
+        if (busy || (directDrag && moved.current && e.detail)) return
+        open({ type: 'read', note })
+      }}>
       <NotePaper note={note} presenting={presenting} />
     </button>
-    {!presenting && (board.host || (note.mine && !board.locked)) &&
+    {movable && !phone &&
       <button className="pin-grip" disabled={busy} aria-label={'Move note by ' + note.name}
         title="Drag or use arrow keys to move this note"
-        onPointerDown={begin} onPointerMove={drag} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+        {...gestures}
         onKeyDown={e => {
           if (!['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(e.key)) return
           e.preventDefault()
@@ -67,14 +78,14 @@ function PinCard({ note, origin, layout, scale, board, presenting, busy, save, o
 }
 
 export function PinPanel({ index, scale, ...props }: BoardProps & { index: number; scale: number }) {
-  const { current, board, presenting, open } = props
+  const { current, board, presenting, phone, open } = props
   const frame = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 320, height: 340 })
   const section = current.sections[index]
   const sailing = current.theme === 'voyage'
   const notes = board.notes.filter(n => n.boardId === current.id && n.section === index)
   const host = board.host && !presenting
-  const mayPost = !presenting && (board.host || !board.locked)
+  const mayPost = !phone && !presenting && (board.host || !board.locked)
   const layout = arrangePins(notes, size.width / scale, size.height / scale)
   const write = () => open({ type: 'write', section: index })
 
@@ -99,10 +110,14 @@ export function PinPanel({ index, scale, ...props }: BoardProps & { index: numbe
           onClick={() => open({ type: 'theme', section: index })}><Palette size={18}/></button>}
       </>}
     </div>
+    {phone && current.sections.length > 1 && <div className="pin-dots" role="img"
+      aria-label={'Section ' + (index + 1) + ' of ' + current.sections.length}>
+      {current.sections.map((_, i) => <span key={i} className={i === index ? 'active' : undefined} />)}
+    </div>}
     <div ref={frame} className="pin-scroll">
       {notes.length > 0 ? <div className="pin-field" style={{ minHeight: layout.height, zoom: scale }}>
         {notes.map(note => <PinCard key={note.id} origin={layout.positions.get(note.id)!} {...props} {...{ note, layout, scale }} />)}
-      </div> : <div className="pin-empty">
+      </div> : !phone && <div className="pin-empty">
         {mayPost ? <button className="empty-invite" onClick={write}><Plus size={26}/>Add note</button> :
           <span>{board.locked ? 'No notes yet' : 'Ready for ideas!'}</span>}
       </div>}
@@ -119,9 +134,11 @@ export function nextSpace(current: CanvasBoard, width: number) {
 }
 
 export function FixedBoard(props: BoardProps) {
-  const { access, board, current, presenting, open, busy } = props
+  const { access, board, current, presenting, phone, open, busy } = props
   const host = board.host && !presenting
   const [scale, setScale] = useState(1)
+  const [phoneScale, setPhoneScale] = useState(.54)
+  const [pinching, setPinching] = useState(false)
   const [active, setActive] = useState(0)
   const [lastPage, setLastPage] = useState(0)
   const previousNotes = useRef(board.notes)
@@ -132,6 +149,36 @@ export function FixedBoard(props: BoardProps) {
   function moveTo(index: number) {
     strip.current?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'smooth' })
   }
+
+  // Leave one-finger scrolling and section snapping to the browser. Intercept
+  // only a pinch, and keep it from moving a note under the first finger.
+  useLayoutEffect(() => {
+    if (!phone) return
+    const el = strip.current!
+    let span = 0
+    function pinch(e: TouchEvent) {
+      if (e.touches.length < 2) {
+        span = 0
+        if (!e.touches.length) setPinching(false)
+        return
+      }
+      if (e.cancelable) e.preventDefault()
+      const [a, b] = e.touches
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+      if (!span) setPinching(true)
+      else {
+        const factor = distance / span
+        setPhoneScale(n => Math.max(.34, Math.min(1.8, n * factor)))
+      }
+      span = distance
+    }
+    const events = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const
+    for (const type of events) el.addEventListener(type, pinch, { passive: false })
+    return () => {
+      for (const type of events) el.removeEventListener(type, pinch)
+      setPinching(false)
+    }
+  }, [phone])
 
   // Reveal a new note even when its author used the toolbar to post to
   // another section. Other people's arrivals mustn't move the reader.
@@ -165,7 +212,8 @@ export function FixedBoard(props: BoardProps) {
   function addImage(file?: File) { open({ type: 'addImage', placement: nextSpace(current, 420), file }) }
 
   return <>
-    <div data-surface="fixed" className={'fixed-stage scene ' + current.theme + (background ? ' custom-scene' : '')}
+    <div data-surface="fixed" className={'fixed-stage scene ' + current.theme +
+      (background ? ' custom-scene' : '') + (phone ? ' phone-fixed' : '')}
       onDragOver={e => e.preventDefault()} onDrop={e => {
         e.preventDefault()
         if (host && !busy && e.dataTransfer.files.length) addImage(e.dataTransfer.files[0])
@@ -179,16 +227,19 @@ export function FixedBoard(props: BoardProps) {
         </div>)}
       </div>}
       <div className="pin-strip" ref={strip}>
-        {current.sections.map((_, index) => <PinPanel {...props} key={index} index={index} scale={scale}/>)}
+        {current.sections.map((_, index) => <PinPanel {...props} key={index} index={index}
+          busy={busy || pinching} scale={phone ? phoneScale : scale}/>)}
       </div>
-      {lastPage > 0 && <div className="pin-pages">
+      {!phone && lastPage > 0 && <div className="pin-pages">
         <button aria-label="Previous section" disabled={active === 0} onClick={() => moveTo(active - 1)}><ChevronLeft size={18}/></button>
         {current.sections.slice(0, lastPage + 1).map((s, i) => <button key={i} aria-label={'Show ' + s.title}
           aria-pressed={active === i} onClick={() => moveTo(i)}><span /></button>)}
         <button aria-label="Next section" disabled={active === lastPage} onClick={() => moveTo(active + 1)}><ChevronRight size={18}/></button>
       </div>}
     </div>
-    <div className="tools fixed-tools">
+    {phone && !board.locked && <button className="phone-add" aria-label="New note"
+      onClick={() => open({ type: 'write', section: active })}><Plus size={28}/></button>}
+    {!phone && <div className="tools fixed-tools">
       <div className="zoom-tools">
         <button className="icon-button" title="Zoom out" aria-label="Zoom out" disabled={scale <= .6}
           onClick={() => setScale(Math.round(scale * 10 - 2) / 10)}><Minus size={18}/></button>
@@ -205,6 +256,6 @@ export function FixedBoard(props: BoardProps) {
         <button className="button primary quick-add" aria-label="New note" onClick={() => open({ type: 'write', section: active })}>
           <Plus size={21}/><span>New note</span>
         </button>}
-    </div>
+    </div>}
   </>
 }

@@ -196,13 +196,72 @@
 }
 
 /* Keep the little characters at the edges on narrow pinboards and phones. */
-.pin-panel.meadow { background-image: url('/themes/meadow-portrait.webp'); }
-.pin-panel.cosmos { background-image: url('/themes/cosmos-portrait.webp'); }
-.pin-panel.ocean { background-image: url('/themes/ocean-portrait.webp'); }
+.fixed-stage:not(.phone-fixed) .pin-panel.meadow { background-image: url('/themes/meadow-portrait.webp'); }
+.fixed-stage:not(.phone-fixed) .pin-panel.cosmos { background-image: url('/themes/cosmos-portrait.webp'); }
+.fixed-stage:not(.phone-fixed) .pin-panel.ocean { background-image: url('/themes/ocean-portrait.webp'); }
 @media (max-aspect-ratio: 1/1) {
-  :is(.fixed-stage,.home).meadow { background-image: url('/themes/meadow-portrait.webp'); }
-  :is(.fixed-stage,.home).cosmos { background-image: url('/themes/cosmos-portrait.webp'); }
-  :is(.fixed-stage,.home).ocean { background-image: url('/themes/ocean-portrait.webp'); }
+  :is(.fixed-stage,.home,.pin-panel).meadow { background-image: url('/themes/meadow-portrait.webp'); }
+  :is(.fixed-stage,.home,.pin-panel).cosmos { background-image: url('/themes/cosmos-portrait.webp'); }
+  :is(.fixed-stage,.home,.pin-panel).ocean { background-image: url('/themes/ocean-portrait.webp'); }
   .fixed-stage.scene:not(.cork) { background-size: 100% 100%; }
   .fixed-stage:not(.cosmos,.custom-scene,.cork) .pin-panel:not(.scene) { background-color: #ffffff96; }
 }
+
+/* On guest phones each section occupies one swipe, with the art behind the notes. */
+.fixed-stage.phone-fixed { --gutters: 0px; overflow: hidden; box-shadow: none; }
+.phone-fixed .pin-strip { min-height: 0; gap: 0; padding: 0; touch-action: pan-x pan-y; }
+.phone-fixed .pin-panel {
+  flex: 0 0 100%;
+  scroll-snap-stop: always;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.fixed-stage.phone-fixed .pin-panel:not(.scene) { background: transparent; }
+.phone-fixed .pin-title {
+  align-self: center;
+  max-width: 90%;
+  min-height: 40px;
+  margin: max(18px, env(safe-area-inset-top)) 0 0;
+  padding: 6px 10px 6px 14px;
+  border-radius: 14px;
+  box-shadow: 1px 2px 0 var(--ink);
+}
+.phone-fixed .pin-title h2 { font-size: 18px; }
+.phone-status ~ .phone-fixed .pin-title { margin-top: calc(62px + env(safe-area-inset-top)); }
+.phone-fixed .pin-title::before { width: 52px; height: 14px; top: -9px; }
+.pin-dots {
+  display: flex;
+  align-self: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 5px 8px;
+  border-radius: 16px;
+  background: #fffe;
+}
+.pin-dots span { background: #cbc5de; border-radius: 50%; width: 6px; height: 6px; }
+.pin-dots .active { background: var(--deep-purple); }
+.phone-fixed .pin-scroll {
+  border-radius: 0;
+  margin: 0 0 calc(76px + env(safe-area-inset-bottom));
+  overflow-x: clip;
+  overscroll-behavior-y: contain;
+  touch-action: pan-x pan-y;
+}
+.phone-fixed .sticky[data-movable=true] {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.phone-fixed .sticky:hover { transform: none; }
+.phone-fixed .photo-row {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: max(8px, env(safe-area-inset-left));
+  max-width: calc(100% - 100px);
+  gap: 6px;
+  margin: 0;
+}
+.phone-fixed .fixed-photo { width: 64px; height: 48px; border-width: 2px; }

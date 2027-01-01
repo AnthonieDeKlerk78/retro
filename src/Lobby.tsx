@@ -2,13 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Hash, Plus, UserRound } from 'lucide-react'
 import { createRoom, joinRoom, type Entrance } from './rooms'
 import { SectionFields, useBoardDraft } from './BoardSetup'
+import { enterPhoneDisplay, usePhoneSize } from './phone'
 import friends from '/friends.svg'
 import voyageArt from '/themes/voyage.webp'
 
 function Welcome({ sailing }: { sailing: boolean }) {
   if (sailing) return <div className="welcome">
     <h1>Sailing retro</h1>
-    <p>Choose a landmark on the map and share an idea with your group.</p>
+    <p>Explore the map and share an idea with your group.</p>
     <img alt="A sailing ship between sunshine and a storm, with an anchor and a palm island" width="2720" height="1530" src={voyageArt} />
   </div>
   return <div className="welcome">
@@ -40,6 +41,8 @@ export function Lobby({ creating, voyage, freeform, sailingInvite, initialCode, 
   creating: boolean; voyage: boolean; freeform: boolean; sailingInvite: boolean; initialCode: string; enter: (e: Entrance) => void; notice: string; resume?: string
 }) {
   const [code, setCode] = useState(initialCode)
+  const phone = usePhoneSize()
+  const invited = phone && !creating && !!initialCode
   const [name, setName] = useState('')
   const [title, setTitle] = useState(voyage ? 'Sailing retro' : '')
   const draft = useBoardDraft(['What went well?', 'What could be better?', 'New ideas'],
@@ -57,12 +60,17 @@ export function Lobby({ creating, voyage, freeform, sailingInvite, initialCode, 
     if (creating && !draft.valid) return setError(draft.view === 'voyage' ? 'Give each landmark a question.' : 'Name each section or remove the empty ones.')
     setError('')
     setBusy(true)
+    const opening = !creating && phone ? enterPhoneDisplay() : undefined
     try {
       const result = creating
         ? await createRoom(name.trim(), title.trim(), sections, layout, mode, theme, guides)
         : await joinRoom(name.trim(), code)
       enter(result)
     } catch (err) {
+      if (opening) {
+        await opening
+        if (document.fullscreenElement) void document.exitFullscreen()
+      }
       setError((err as Error).message)
     } finally {
       setBusy(false)
@@ -78,13 +86,14 @@ export function Lobby({ creating, voyage, freeform, sailingInvite, initialCode, 
       <form onSubmit={submit}>
         {creating ? <label className="field">Session title
           <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Our class trip" maxLength={70} />
-        </label> : <label className="field">Room code
+        </label> : invited ? <p className="phone-room">Room <strong>{code}</strong></p> : <label className="field">Room code
           <span className="input-wrap"><Hash />
             <input className="code-input" value={code} required onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
               placeholder="Enter room code" autoCapitalize="characters" autoComplete="off" spellCheck={false} />
           </span>
         </label>}
         <NameField name={name} onChange={setName} />
+        {phone && !creating && <p className="phone-tip">Turn your phone sideways. Pinch to zoom and tap + to post.</p>}
         {creating && <>
           <SectionFields draft={draft} />
           <p className="form-hint">Share the code after you start. Sessions last up to 24 hours.</p>
@@ -94,7 +103,7 @@ export function Lobby({ creating, voyage, freeform, sailingInvite, initialCode, 
           {busy ? (creating ? 'Starting…' : 'Joining…') : (creating ? 'Start session' : 'Join session')}<ArrowRight size={22} />
         </button>
       </form>
-      {!creating && <>
+      {!creating && !invited && <>
         <div className="divider">or</div>
         <a className="button secondary wide" href="#create"><Plus size={22} />Create a session</a>
         {resume && <a href={'#room=' + resume} className="resume">Return to hosted room {resume}</a>}

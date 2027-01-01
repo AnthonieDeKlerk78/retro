@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bounds, fit, freeSpace, objects, zoomAt } from '../src/geometry.ts'
+import { bounds, coverView, fit, freeSpace, objects, zoomAt } from '../src/geometry.ts'
+
+test('phone cover preserves the center and fills both orientations with no letterboxing', () => {
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568], [720, 405]]) {
+    for (const area of [{ x: -800, y: -450, width: 1600, height: 900 }, { x: 0, y: 0, width: 750, height: 1000 }]) {
+      const { x, y, scale } = coverView(area, width, height)
+      assert.ok(x + area.x * scale <= .001 && y + area.y * scale <= .001)
+      assert.ok(Math.abs(x + (area.x + area.width / 2) * scale - width / 2) < .001)
+      assert.ok(Math.abs(y + (area.y + area.height / 2) * scale - height / 2) < .001)
+      assert.equal(scale, Math.max(width / area.width, height / area.height))
+    }
+  }
+})
 
 test('fit includes negative coordinates and the full extent of every object', () => {
   const area = bounds([

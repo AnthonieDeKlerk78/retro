@@ -12,7 +12,9 @@ import { noteRect } from './FreeNote'
 import { placeNewGuides } from './guides'
 import { Brand } from './ui'
 import { PresentationQR } from './PresentationQR'
+import { usePhoneSize } from './phone'
 import './presentation.css'
+import './phone.css'
 
 interface Props {
   access: Access
@@ -39,13 +41,14 @@ export function Room({ access, initial, exit }: Props) {
   const revision = useRef(initial?.revision)
   const active = useRef(true)
 
-  const chosen = selection && selection.version === board?.focusVersion ? selection.id : board?.focusBoardId
+  const phone = usePhoneSize() && board?.host === false
+  const chosen = !phone && selection && selection.version === board?.focusVersion ? selection.id : board?.focusBoardId
   const current = board?.boards.find(b => b.id === chosen) ?? board?.boards[0]
   const editing = board?.boards.find(b => b.id === editingId) ?? current
   const defaultView: Surface = current?.mode === 'fixed' ? 'fixed'
     : current?.mode === 'freeform' || window.innerWidth >= 700 ? 'canvas' : 'list'
   const selectedView = viewChoice ?? defaultView
-  const view = presenting && selectedView === 'list' ? current?.mode === 'fixed' ? 'fixed' : 'canvas' : selectedView
+  const view = phone || (presenting && selectedView === 'list') ? current?.mode === 'fixed' ? 'fixed' : 'canvas' : selectedView
   useEffect(() => setView(undefined), [current?.id, current?.mode, board?.focusVersion])
 
   useEffect(() => {
@@ -107,7 +110,7 @@ export function Room({ access, initial, exit }: Props) {
     }
   }, [access.code, access.token])
 
-  const canPresent = Boolean(current && !dialog)
+  const canPresent = Boolean(current && !dialog && !phone)
   useEffect(() => {
     function endFullscreen() {
       if (!document.fullscreenElement) setPresenting(false)
@@ -203,10 +206,11 @@ export function Room({ access, initial, exit }: Props) {
 
   const noteCount = board.notes.filter(note => note.boardId === current.id).length
   const FixedView = current.theme === 'voyage' && !current.backgroundId && current.sections.length === 5 ? VoyageBoard : FixedBoard
-  const boardProps = { board, access, current, presenting, busy, open, save }
+  const boardProps = { board, access, current, presenting, phone, busy, open, save }
   const controlsLabel = manuallyHidden ? 'Show presentation controls' : 'Hide presentation controls'
-  return <main className={'room' + (presenting ? ' presenting' : '')} data-controls={presenting ? controls : undefined}>
-    <div className="room-top">
+  return <main className={'room' + (phone ? ' phone-board' : presenting ? ' presenting' : '')}
+    aria-label={phone ? current.title : undefined} data-controls={presenting ? controls : undefined}>
+    {!phone && <div className="room-top">
       <header className="board-bar">
         {!presenting && <Brand />}
         <div className="room-heading">
@@ -235,7 +239,10 @@ export function Room({ access, initial, exit }: Props) {
         <LockKeyhole size={16} />Posting is paused
         {board.host && !presenting && <button onClick={() => open({type:'settings'})}>Manage</button>}
       </div>}
-    </div>
+    </div>}
+    {phone && (disconnected || board.locked) && <div className="phone-status" role="status">
+      {disconnected ? 'Reconnecting…' : 'Posting is paused'}
+    </div>}
     {presenting && <PresentationQR code={board.code} focus={board.boards.find(b => b.id === board.focusBoardId)} />}
     {presenting && <button type="button" className="icon-button presentation-toggle"
       title={controlsLabel} aria-label={controlsLabel} aria-expanded={!manuallyHidden}
@@ -246,7 +253,7 @@ export function Room({ access, initial, exit }: Props) {
     <LivePointers key={'live-' + current.id} channel={current.cursorChannel} name={board.name} surface={view} />
     {!dialog && (error || notice) && <button className="room-toast" role={error ? 'alert' : 'status'}
       onClick={() => { setError(''); setNotice('') }}>{error || notice}</button>}
-    {dialog && <RoomDialogs key={dialog.type} current={editing} {...{ access, board, dialog, busy, open, save, error, presenting }}
+    {dialog && <RoomDialogs key={dialog.type} current={editing} {...{ access, board, dialog, busy, open, save, error, presenting, phone }}
       leave={() => exit('', !board.host)} />}
   </main>
 }

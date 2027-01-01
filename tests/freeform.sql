@@ -35,7 +35,7 @@ begin
     perform pg_temp.expect_error('add', guest || post || invalid);
   end loop;
   snapshot := public.board_request('add', guest || post);
-  assert snapshot #> '{notes,0}' @> (post || '{"name":"Kai","section":0,"x":-232,"y":-199,"mine":true}');
+  assert snapshot #> '{notes,0}' @> (post || '{"name":"Kai","section":0,"x":-117,"y":-100,"mine":true}');
   perform pg_temp.expect_error('moveNote', guest || note);
   perform pg_temp.expect_error('moveNote', guest || moved || '{"x":false}');
   perform pg_temp.expect_error('moveNote', guest || moved || '{"y":-1000001}');
@@ -82,7 +82,7 @@ begin
   perform pg_temp.expect_error('moveNote', host || note || jsonb_build_object('boardId',next_id,'x',1,'y',1));
   snapshot := public.board_request('setTheme', host || target || voyage);
   assert snapshot #> '{boards,0,sections}' = sections;
-  assert snapshot #> '{notes,0}' @> (note || post || '{"left":0.3,"top":1,"x":-232,"y":-199}');
+  assert snapshot #> '{notes,0}' @> (note || post || '{"left":0.3,"top":1,"x":-117,"y":-100}');
   snapshot := public.board_request('moveNote', host || note || '{"x":-111,"y":-93}');
   saved := snapshot #> '{notes,0}';
   perform pg_temp.expect_error('setTheme', host || target || '{"mode":"fixed","theme":"voyage"}');
@@ -91,7 +91,7 @@ begin
   perform public.board_request('add', host || post || jsonb_build_object('id',gen_random_uuid()));
   snapshot := public.board_request('setTheme', host || target || '{"mode":"freeform","theme":"blank"}');
   assert snapshot #> '{boards,0,sections}' = sections and snapshot->'notes' @> jsonb_build_array(saved);
-  assert snapshot->'notes' @> '[{"x":-474,"y":-199}]';
+  assert snapshot->'notes' @> '[{"x":-239,"y":-100}]';
   snapshot := public.board_request('add', host || (post - 'section') ||
     jsonb_build_object('id',gen_random_uuid(),'boardId',next_id,'x',-100,'y',30));
   assert snapshot->'notes' @> '[{"section":0,"x":-100,"y":30}]';
@@ -100,7 +100,7 @@ end;
 $$;
 
 -- Writes from 16 members are serialized by board_request's room lock.
--- Verify the first 24 fit the central rectangle and later rounds grow outwards.
+-- Six rounds of feedback fit on a 1600 x 900 TV backdrop before expanding.
 do $$
 declare
   host jsonb := public.board_request('create','{"name":"Host","title":"Team","mode":"freeform"}') - 'board';
@@ -110,22 +110,53 @@ begin
   for i in 1..16 loop
     guests[i] := public.board_request('join',jsonb_build_object('code',host->'code','name','Guest ' || i)) - 'board';
   end loop;
-  for i in 1..64 loop
+  for i in 1..96 loop
     snapshot := public.board_request('add', guests[1 + (i - 1) % 16] ||
       jsonb_build_object('id',gen_random_uuid(),'message','Idea ' || i,'color','green'));
     if i = 24 then
-      assert (select min(x) = -716 and max(x) = 494 and min(y) = -411 and max(y) = 225
+      assert (select min(x) = -361 and max(x) = 249 and min(y) = -206 and max(y) = 112
+              from jsonb_to_recordset(snapshot->'notes') as n(x int,y int));
+    elsif i = 48 then
+      assert (select min(x) = -483 and max(x) = 371 and min(y) = -312 and max(y) = 218
               from jsonb_to_recordset(snapshot->'notes') as n(x int,y int));
     end if;
   end loop;
   assert public.board_request('read', guests[16]) = snapshot;
-  assert (select count(distinct name) = 16 and count(distinct (x,y)) = 64 and count(x + y) = 64
+  assert (select count(distinct name) = 16 and count(distinct (x,y)) = 96 and count(x + y) = 96
+            and count(distinct x) = 12 and count(distinct y) = 8
+            and min(x) >= -800 and max(x + 112) <= 800 and min(y) >= -450 and max(y + 94) <= 450
           from jsonb_to_recordset(snapshot->'notes') as n(name text,x int,y int));
+  snapshot := public.board_request('add', host ||
+    jsonb_build_object('id',gen_random_uuid(),'message','More space','color','purple'));
+  assert (select count(*) = 97 and count(x + y) = 97
+            and count(*) filter (where x < -800 or x + 112 > 800 or y < -450 or y + 94 > 450) = 1
+          from jsonb_to_recordset(snapshot->'notes') as n(x int,y int));
   assert not exists (
     with notes as (select * from jsonb_to_recordset(snapshot->'notes') as n(id uuid,x int,y int))
-    select from notes a join notes b on a.id < b.id and abs(a.x-b.x) < 222 and abs(a.y-b.y) < 186
+    select from notes a join notes b on a.id < b.id and abs(a.x-b.x) < 122 and abs(a.y-b.y) < 106
   );
   perform public.board_request('end', host);
+end;
+$$;
+
+-- A note on the original 242 x 212 grid stays exactly where it was.
+-- New compact notes must avoid it, even between compact grid lines.
+do $$
+declare
+  host jsonb := public.board_request('create','{"name":"Host","title":"Earlier room","mode":"freeform"}') - 'board';
+  post jsonb := '{"message":"Earlier","color":"orange","x":-232,"y":-199}'::jsonb ||
+    jsonb_build_object('id',gen_random_uuid());
+  snapshot jsonb;
+begin
+  perform public.board_request('add',host || post);
+  for i in 1..48 loop
+    snapshot := public.board_request('add',host || jsonb_build_object(
+      'id',gen_random_uuid(),'message','New ' || i,'color','yellow'));
+  end loop;
+  assert snapshot->'notes' @> jsonb_build_array(post);
+  assert (select count(x + y) = 48 and bool_and(abs(x + 232) >= 122 or abs(y + 199) >= 106)
+          from jsonb_to_recordset(snapshot->'notes') as n(id text,x int,y int) where id <> post->>'id');
+  perform public.board_request('end',host);
 end;
 $$;
 
@@ -177,7 +208,7 @@ begin
 
   snapshot := public.board_request('add', guest || note);
   assert snapshot #> '{boards,0,guides}' = guides;
-  assert snapshot #> '{notes,0}' @> '{"section":0,"x":-474,"y":-199}';
+  assert snapshot #> '{notes,0}' @> '{"section":0,"x":-239,"y":-206}';
   snapshot := public.board_request('moveNote', guest || note || '{"x":-111,"y":-93}');
   assert snapshot #> '{notes,0}' @> '{"x":-111,"y":-93}';
   snapshot := public.board_request('add', host || note || '{"x":0,"y":0}' ||
@@ -235,12 +266,12 @@ begin
 end;
 $$;
 
--- Eight labels cover 48 slots, including all 24 in the initial rectangle.
+-- Eight labels each touch four columns and three rows, excluding 96 slots.
 -- Automatic placement must expand, but toggling never moves existing notes.
 do $$
 declare
   labels jsonb := (select jsonb_agg(jsonb_build_object('title','Guide','x',x,'y',y))
-    from generate_series(-1089,1089,726) x cross join generate_series(-212,212,424) y);
+    from generate_series(-732,732,488) x cross join generate_series(-159,159,318) y);
   guides jsonb := jsonb_build_object('visible',true,'labels',labels);
   host jsonb := public.board_request('create', '{"name":"Host","title":"Space","mode":"freeform"}'::jsonb
     || jsonb_build_object('guides',guides));
@@ -258,13 +289,13 @@ begin
   assert not exists (
     select from jsonb_to_recordset(snapshot->'notes') as n(x int,y int)
     join jsonb_to_recordset(labels) as l(x int,y int)
-      on n.x < l.x+180 and n.x+222 > l.x-180 and n.y < l.y+54 and n.y+186 > l.y-54
+      on n.x-5 < l.x+180 and n.x+117 > l.x-180 and n.y-6 < l.y+54 and n.y+100 > l.y-54
   );
   saved_notes := snapshot->'notes';
   snapshot := public.board_request('setTheme',host || theme || jsonb_build_object('guides',guides || '{"visible":false}'));
   assert snapshot->'notes' = saved_notes;
   snapshot := public.board_request('add',host || post || jsonb_build_object('id',gen_random_uuid()));
-  assert snapshot->'notes' @> '[{"x":-232,"y":-199}]';
+  assert snapshot->'notes' @> '[{"x":-117,"y":-100}]';
   saved_notes := snapshot->'notes';
   snapshot := public.board_request('setTheme',host || theme || jsonb_build_object('guides',guides));
   assert snapshot->'notes' = saved_notes;

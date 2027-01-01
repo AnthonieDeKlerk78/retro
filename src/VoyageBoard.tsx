@@ -5,9 +5,29 @@ import type { BoardProps } from './BoardCanvas'
 import { NotePaper } from './CreativeNote'
 import { PinPanel, nextSpace } from './FixedBoard'
 import { landmarks } from './voyage'
+import { useCanvasView } from './useCanvasView'
+import type { Note } from './rooms'
 import './voyage.css'
 
-function Landmark({ index, selected, choose, board, current, presenting, open }: BoardProps & {
+// Keep a small group of notes on the illustration, even on a very busy board.
+function MapNotes({ notes, open }: { notes: Note[]; open: BoardProps['open'] }) {
+  const [page, setPage] = useState(0)
+  const pages = Math.ceil(notes.length / 6)
+  const index = Math.min(page, pages - 1)
+  const end = notes.length - index * 6
+  return <div className="sail-spread">
+    {notes.slice(Math.max(0, end - 6), end).reverse().map(note =>
+      <button key={note.id} data-note-id={note.id} className={'sticky ' + note.color}
+        onClick={() => open({ type: 'read', note })}><NotePaper note={note} /></button>)}
+    {pages > 1 && <div className="sail-pages">
+      <button aria-label="Newer notes" disabled={index === 0} onClick={() => setPage(index - 1)}><ChevronLeft /></button>
+      <span>{index + 1} / {pages}</span>
+      <button aria-label="Older notes" disabled={index === pages - 1} onClick={() => setPage(index + 1)}><ChevronRight /></button>
+    </div>}
+  </div>
+}
+
+function Landmark({ index, selected, choose, board, current, presenting, open, phone }: BoardProps & {
   index: number; selected: boolean; choose: () => void
 }) {
   const { name } = landmarks[index]
@@ -15,7 +35,8 @@ function Landmark({ index, selected, choose, board, current, presenting, open }:
   const question = title.startsWith(name + ' · ') ? title.slice(name.length + 3) : title
   const notes = board.notes.filter(n => n.boardId === current.id && n.section === index)
   const latest = notes.at(-1)
-  const mayPost = !presenting && (board.host || !board.locked)
+  const spread = phone && selected
+  const mayPost = !phone && !presenting && (board.host || !board.locked)
   const count = notes.length + (notes.length === 1 ? ' note' : ' notes')
   return <section data-section={index} aria-label={name}
     className={'landmark spot-' + name.toLowerCase() + (selected ? ' selected' : '')}>
@@ -30,7 +51,8 @@ function Landmark({ index, selected, choose, board, current, presenting, open }:
       {mayPost && <button className="sail-add" aria-label={'Add note to ' + name} title={'Add note to ' + name}
         onClick={() => open({ type: 'write', section: index })}><Plus size={22}/></button>}
     </div>
-    {latest && <div className="sail-deck">
+    {latest && spread && <MapNotes key={notes.findLast(n => n.mine)?.id} notes={notes} open={open} />}
+    {latest && !spread && <div className="sail-deck">
       {notes.slice(-3, -1).map(note => <span className={'under-sheet ' + note.color} key={note.id}/>)}
       <button className={'sticky ' + latest.color} onClick={() => open({ type: 'read', note: latest })}>
         <NotePaper note={latest} presenting={presenting}/>
@@ -42,8 +64,76 @@ function Landmark({ index, selected, choose, board, current, presenting, open }:
   </section>
 }
 
+function Photos({ current, access, open, phone }: BoardProps) {
+  if (!current.images.length) return null
+  return <div className={phone ? 'sail-snapshots' : 'photo-row voyage-photos'}>
+    {current.images.map(image => <div className="fixed-photo" key={image.id}>
+      <BoardPhoto access={access} boardId={current.id} image={image}/>
+      <button aria-label={'Open image ' + image.alt} title={image.alt}
+        onClick={() => open({ type: 'photo', imageId: image.id })}/>
+    </div>)}
+  </div>
+}
+
+const scene = { x: 0, y: 0, width: 1600, height: 900 }
+
+function constrain(offset: number, space: number) {
+  return space > 0 ? space / 2 : Math.max(space, Math.min(0, offset))
+}
+
+function PhoneVoyage(props: BoardProps) {
+  const { current, board, open } = props
+  const previous = useRef(board.notes)
+  const [selected, setSelected] = useState<number>()
+  const camera = useCanvasView(scene, false, () => setSelected(undefined), scene)
+  const { x, y, scale } = camera.view
+
+  // Never pan past the edge of the illustration.
+  useLayoutEffect(() => {
+    const frame = camera.frame.current
+    if (camera.auto || !frame) return
+    const dx = constrain(x, frame.clientWidth - scene.width * scale) - x
+    const dy = constrain(y, frame.clientHeight - scene.height * scale) - y
+    if (Math.abs(dx) > .01 || Math.abs(dy) > .01) camera.panBy(dx, dy)
+  }, [x, y, scale])
+
+  function choose(index: number) {
+    setSelected(index)
+    const area = camera.frame.current?.querySelector<HTMLElement>('[data-section="' + index + '"]')
+    if (!area) return
+    camera.reveal({ x: area.offsetLeft + area.offsetWidth / 2 - 170, y: area.offsetTop,
+      width: 340, height: area.offsetHeight })
+  }
+
+  // Follow the guest's own post if they changed the destination in the editor.
+  useLayoutEffect(() => {
+    const old = previous.current
+    previous.current = board.notes
+    const latest = board.notes.findLast(n => n.mine && n.boardId === current.id)
+    if (latest && !old.some(n => n.id === latest.id)) choose(latest.section)
+  }, [board.notes, current.id])
+
+  return <>
+    <div className="board-frame voyage-stage phone-voyage" data-surface="fixed" ref={camera.frame} {...camera.gestures}>
+      <div className="world" style={{ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' }}>
+        <div className="sail-map" data-pointer-map="" style={{ width: scene.width, height: scene.height }}>
+          {landmarks.map(({ name }, index) => <Landmark key={name} {...props} index={index}
+            selected={selected === index} choose={() => choose(index)} />)}
+          <Photos {...props} />
+        </div>
+      </div>
+    </div>
+    {!board.locked && <button className="phone-add" aria-label="New note"
+      onClick={() => open({ type: 'write', section: selected ?? 2 })}><Plus size={28}/></button>}
+  </>
+}
+
 export function VoyageBoard(props: BoardProps) {
-  const { access, current, board, open, presenting, busy } = props
+  return props.phone ? <PhoneVoyage {...props} /> : <StandardVoyage {...props} />
+}
+
+function StandardVoyage(props: BoardProps) {
+  const { current, board, open, presenting, busy } = props
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const previous = useRef(board.notes)
@@ -127,13 +217,7 @@ export function VoyageBoard(props: BoardProps) {
         <PinPanel {...props} index={focused} key={focused} scale={noteZoom} />
       </aside>}
     </div>
-    {current.images.length > 0 && <div className="photo-row voyage-photos">
-      {current.images.map(image => <div className="fixed-photo" key={image.id}>
-        <BoardPhoto access={access} boardId={current.id} image={image}/>
-        <button aria-label={'Open image ' + image.alt} title={image.alt}
-          onClick={() => open({ type: 'photo', imageId: image.id })}/>
-      </div>)}
-    </div>}
+    <Photos {...props} />
     <div className="tools voyage-tools">
       <div className="zoom-tools">
         <button className="icon-button" title="Zoom out" aria-label="Zoom out" disabled={zoom <= min}

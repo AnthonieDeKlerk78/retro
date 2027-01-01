@@ -96,6 +96,49 @@
 .compact .sail-focus .pin-add { margin: 3px auto 7px; min-height: 35px; }
 .voyage-photos { margin-top: 4px; }
 .voyage-photos .fixed-photo { width: 62px; height: 42px; box-shadow: 0 0 0 1px #211f311a; }
+/* Phone controls and notes travel with the illustration under pan and pinch. */
+.phone-voyage.board-frame { background: #225463; overflow: clip; }
+.phone-voyage .sail-label { max-width: 330px; }
+.phone-voyage .sail-question { min-height: 52px; }
+.phone-voyage .sail-question > span { font-size: 18px; }
+.phone-voyage .sail-deck { width: 130px; }
+.phone-voyage .spot-sun .sail-deck { left: 78%; top: 41%; }
+.phone-voyage .spot-storm .sail-deck { left: 19%; top: 36%; }
+.phone-voyage .spot-ship .sail-deck { top: 117%; }
+.phone-voyage .spot-island:not(.selected) .sail-label { top: 58%; }
+.phone-voyage .deck-count { padding: 8px 14px; font-size: 16px; bottom: -19px; }
+.phone-voyage .sail-deck .note-paper { --step: 17px; --inset: 11px; --fold: 12px; }
+.phone-voyage .sail-deck .note-sheet { padding: 12px 9px 8px; }
+.phone-voyage .sail-deck .note-signature .author { font-size: 12px; }
+.sail-snapshots, .sail-spread {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  pointer-events: none;
+}
+.sail-snapshots { bottom: calc(100% - 185px); width: 530px; transform: translateX(-50%); }
+.sail-snapshots .fixed-photo { width: 67px; height: 51px; pointer-events: auto; }
+.sail-spread { width: 330px; top: 46%; transform: translate(-50%, -50%); }
+.spot-sun .sail-spread { top: 34%; }
+.spot-storm .sail-spread { top: 54%; }
+.spot-anchor .sail-spread { top: 64%; }
+.spot-island .sail-spread { top: 36%; }
+.sail-spread .sticky { width: 104px; height: 96px; min-height: 0; pointer-events: auto; }
+.sail-spread .note-paper { --step: 16px; --inset: 10px; --fold: 12px; min-height: 0; }
+.sail-spread .note-paper::before { zoom: .6; }
+.sail-spread .note-sheet { gap: 3px; padding: 10px 7px 7px; }
+.sail-spread .note-paper .message { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.sail-spread .note-signature { gap: 2px; padding-right: 2px; }
+.sail-spread .note-signature .author { font-size: 11px; }
+.sail-pages {
+  display: flex; align-items: center; gap: 10px; pointer-events: auto;
+  background: var(--parchment); color: var(--navy); font-weight: 750;
+  border-radius: 24px; border: 2px solid var(--navy);
+}
+.sail-pages button { width: 48px; height: 44px; display: grid; place-items: center; }
 @container map (max-width: 870px) {
   .sail-label { gap: 6px; padding: 5px 7px 5px 11px; border-radius: 14px; }
   .sail-question strong { font-size: 17px; }

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { fit, zoomAt, type Point, type Rect, type View } from './geometry'
+import { coverView, fit, zoomAt, type Point, type Rect, type View } from './geometry'
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const mid = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-export function useCanvasView(area: Rect, list: boolean, onTap?: (point: Point) => void) {
+export function useCanvasView(area: Rect, list: boolean, onTap?: (point: Point) => void, cover?: Rect) {
   const frame = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [manual, setManual] = useState<View>()
@@ -12,10 +12,17 @@ export function useCanvasView(area: Rect, list: boolean, onTap?: (point: Point) 
   const tap = useRef<number | null>(null)
   const center = { x: size.width / 2, y: size.height / 2 }
   const fitted = fit(area, size.width, size.height)
-  const view = manual ?? fitted
+  const home = cover && size.width && size.height ? coverView(cover, size.width, size.height) : fitted
+  const view = manual ?? home
   const latest = useRef(view)
   const limit = Math.min(.08, fitted.scale)
-  const clamp = (n: number) => Math.min(4, Math.max(limit, n))
+  const maxScale = Math.max(4, home.scale)
+  const clamp = (n: number) => Math.min(maxScale, Math.max(limit, n))
+
+  const landscape = size.width > size.height
+  useLayoutEffect(() => {
+    if (cover) setManual(undefined)
+  }, [landscape, cover?.width, cover?.height])
 
   useLayoutEffect(() => {
     latest.current = view
@@ -43,7 +50,7 @@ export function useCanvasView(area: Rect, list: boolean, onTap?: (point: Point) 
       const rect = el.getBoundingClientRect()
       const v = latest.current
       if (e.ctrlKey || e.metaKey) {
-        const scale = Math.min(4, Math.max(limit, v.scale * Math.exp(-e.deltaY * .008)))
+        const scale = Math.min(maxScale, Math.max(limit, v.scale * Math.exp(-e.deltaY * .008)))
         change(zoomAt(v, scale, { x: e.clientX - rect.left, y: e.clientY - rect.top }))
       } else {
         const step = e.deltaMode === 1 ? 16 : 1
@@ -52,7 +59,7 @@ export function useCanvasView(area: Rect, list: boolean, onTap?: (point: Point) 
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
-  }, [list, limit])
+  }, [list, limit, maxScale])
 
   function point(e: PointerEvent) {
     const r = e.currentTarget.getBoundingClientRect()
@@ -110,12 +117,12 @@ export function useCanvasView(area: Rect, list: boolean, onTap?: (point: Point) 
     change(zoomAt(view, clamp(next), center))
   }
   // Follow a new note on a zoomed-in phone without moving an auto-fit TV.
-  function reveal(rect: Rect) {
+  function reveal(rect: Rect, preserveZoom = false) {
     const v = latest.current
     const x = rect.x * v.scale + v.x, y = rect.y * v.scale + v.y
-    if (v.scale >= .6 && x >= 0 && y >= 0 &&
+    if ((preserveZoom || v.scale >= .6) && x >= 0 && y >= 0 &&
         x + rect.width * v.scale <= size.width && y + rect.height * v.scale <= size.height) return
-    const scale = Math.min(Math.max(.85, v.scale), (size.width - 24) / rect.width, (size.height - 24) / rect.height)
+    const scale = preserveZoom ? v.scale : Math.min(Math.max(.85, v.scale), (size.width - 24) / rect.width, (size.height - 24) / rect.height)
     if (scale > 0) change({
       x: center.x - (rect.x + rect.width / 2) * scale,
       y: center.y - (rect.y + rect.height / 2) * scale,

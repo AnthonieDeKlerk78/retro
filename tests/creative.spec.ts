@@ -5,6 +5,7 @@ function button(scope: Page | Locator, name: string) {
 }
 
 test('a guest points, decorates and moves a sticky across phone and desktop layouts', async ({ page: host, browser }) => {
+  await host.setViewportSize({ width: 1440, height: 900 })
   await host.goto('/#create')
   await host.getByLabel('Session title').fill('Our science day')
   await host.getByLabel('Your name').fill('Alex')
@@ -16,9 +17,17 @@ test('a guest points, decorates and moves a sticky across phone and desktop layo
     await phone.goto('/#join=' + code)
     await phone.getByLabel('Your name').fill('Sam')
     await button(phone, 'Join session').tap()
-    await expect(button(phone, 'Board theme')).toHaveCount(0)
+    await expect(button(phone, 'New note')).toBeVisible()
+    await expect(phone.getByRole('button')).toHaveCount(1)
+    await expect(phone.locator('.room-top, .tools, .pin-pages, .live-initials')).toHaveCount(0)
+    await expect(phone.locator('.fixed-stage')).toHaveCSS('height', '844px')
     await expect(host.locator('.live-initials span').first()).toHaveAttribute('title', 'Sam')
-    await button(phone, 'Next section').tap()
+    const touch = await phone.context().newCDPSession(phone)
+    const gesture = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: { x: number; y: number }[]) =>
+      touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+    await gesture('touchStart', { x: 350, y: 410 })
+    for (let x = 300; x >= 50; x -= 50) await gesture('touchMove', { x, y: 410 })
+    await gesture('touchEnd')
     const second = phone.locator('[data-section="1"]')
     await expect(second).toBeInViewport({ ratio: .98 })
     await second.locator('h2').tap()
@@ -30,9 +39,10 @@ test('a guest points, decorates and moves a sticky across phone and desktop layo
     await expect(pointer).toHaveCount(0)
     await button(host, 'Show live pointers').click()
 
-    await button(second, 'Add note').tap()
+    await button(phone, 'New note').tap()
     const dialog = phone.getByRole('dialog')
     await expect(dialog.getByRole('combobox')).toHaveValue('1')
+    await button(dialog, 'Customize').tap()
     await button(dialog, 'Shuffle').tap()
     await expect(dialog.locator('.note-sticker')).toBeVisible()
     for (const name of ['green', 'mono', 'dots', 'pin']) await button(dialog, name).tap()
@@ -48,6 +58,28 @@ test('a guest points, decorates and moves a sticky across phone and desktop layo
     await expect(card.locator('.note-paper')).toHaveAttribute('data-trim', 'pin')
     await expect(card.locator('.note-sheet')).toHaveAttribute('data-paper', 'dots')
     await expect(card.locator('.note-sticker')).toHaveText('🚀')
+
+    const sticky = second.locator('.sticky')
+    const initial = (await sticky.boundingBox())!
+    const hostInitial = (await card.boundingBox())!
+    expect(initial.width).toBeLessThan(130)
+    // A pinch starting on a movable note must not read or move that note.
+    const middle = initial.y + initial.height / 2
+    await gesture('touchStart', { x: 150, y: middle }, { x: 240, y: middle })
+    await gesture('touchMove', { x: 105, y: middle }, { x: 285, y: middle })
+    await gesture('touchEnd')
+    await expect.poll(async () => (await sticky.boundingBox())!.width).toBeGreaterThan(initial.width * 1.5)
+    await expect(dialog).toHaveCount(0)
+    const zoomed = (await sticky.boundingBox())!
+    const x = zoomed.x + 52, y = zoomed.y + 42
+    await gesture('touchStart', { x, y })
+    await gesture('touchMove', { x: x + 20, y: y + 70 })
+    const phonePlaced = phone.waitForResponse(r => r.url().endsWith('/api/board') && r.request().postDataJSON().action === 'place')
+    await gesture('touchEnd')
+    expect((await phonePlaced).ok()).toBeTruthy()
+    await expect(dialog).toHaveCount(0)
+    await expect.poll(async () => (await sticky.boundingBox())!.y).toBeGreaterThan(zoomed.y + 45)
+    await expect.poll(async () => (await card.boundingBox())!.y).toBeGreaterThan(hostInitial.y)
     const grip = button(host, 'Move note by Sam')
     const pos = await grip.boundingBox()
     await grip.hover()
@@ -61,8 +93,9 @@ test('a guest points, decorates and moves a sticky across phone and desktop layo
     expect((await grip.boundingBox())!.y).toBeGreaterThan(pos!.y + 25)
     await grip.hover()
     await expect(phone.locator('.live-pointer span')).toHaveText('Alex')
-    await second.locator('.sticky').tap()
+    await sticky.tap()
     await button(phone, 'Edit note').tap()
+    await button(dialog, 'Customize').tap()
     await expect(button(dialog, 'Rocket')).toHaveAttribute('aria-pressed', 'true')
     await phone.getByLabel('Your note').fill('Even more rocket launches!')
     await button(dialog, 'Save changes').tap()
@@ -76,8 +109,8 @@ test('a guest points, decorates and moves a sticky across phone and desktop layo
     await button(host, 'Apply to everyone').click()
     await expect(phone.locator('.fixed-stage.cosmos')).toBeVisible()
     await expect(second).toHaveClass(/ocean/)
-    await button(phone, 'List view').tap()
-    await expect(phone.locator('.board-list .note-sticker')).toHaveText('🚀')
+    await button(host, 'List view').click()
+    await expect(host.locator('.board-list .note-sticker')).toHaveText('🚀')
     await button(host, 'Canvas view').click()
     await expect(host.locator('.world .note-sticker')).toHaveText('🚀')
     await button(host, 'Fixed sections view').click()
@@ -96,7 +129,7 @@ test('a guest points, decorates and moves a sticky across phone and desktop layo
   }
 })
 
-test('a host can set and remove a picture behind fixed sections', async ({ page }) => {
+test('a host can set and remove a picture behind fixed sections', async ({ page, browser }) => {
   await page.goto('/#create')
   await page.getByLabel('Session title').fill('Class trip')
   await page.getByLabel('Your name').fill('Host')
@@ -112,6 +145,19 @@ test('a host can set and remove a picture behind fixed sections', async ({ page 
   await expect(page.locator('.wallpaper img')).toBeVisible()
   await page.reload()
   await expect(page.locator('.wallpaper img')).toBeVisible()
+  const phone = await browser.newPage({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true })
+  try {
+    await phone.goto('/#join=' + await page.locator('.code-button span').innerText())
+    await phone.getByLabel('Your name').fill('Jo')
+    await button(phone, 'Join session').tap()
+    const photo = phone.locator('.wallpaper img')
+    await expect(photo).toBeVisible()
+    expect(await photo.boundingBox()).toEqual({ x: 0, y: 0, width: 320, height: 568 })
+    await button(phone, 'Open image At the aquarium').tap()
+    await expect(phone.getByRole('dialog').locator('img')).toBeVisible()
+  } finally {
+    await phone.close()
+  }
   await button(page, 'Open image At the aquarium').click()
   await button(page, 'Remove image').click()
   await button(page, 'Remove').click()

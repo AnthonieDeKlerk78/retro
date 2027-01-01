@@ -6,7 +6,7 @@ import { BoardPhoto } from './BoardImages'
 import type { Dialog } from './RoomDialogs'
 import { bounds, coordinate, freeSpace, objects, type Point, type Rect } from './geometry'
 import { useCanvasView } from './useCanvasView'
-import { FreeNote, noteRect } from './FreeNote'
+import { FreeNote, noteRect, stickySize } from './FreeNote'
 import { SectionGuide } from './SectionGuide'
 import { freshGuides, guideRect } from './guides'
 import sticker from '/sticky.svg'
@@ -17,6 +17,7 @@ export interface BoardProps {
   access: Access
   current: CanvasBoard
   presenting: boolean
+  phone: boolean
   busy: boolean
   open: (dialog: Dialog) => void
   save: (change: Change) => Promise<void>
@@ -41,7 +42,7 @@ function placement(drag: Pick<Drag, 'origin' | 'target' | 'resize'>, dx: number,
   return { x, y, width: w }
 }
 
-export function BoardCanvas({ board, access, current, presenting, list, busy, open, save }: BoardProps & { list: boolean }) {
+export function BoardCanvas({ board, access, current, presenting, phone, list, busy, open, save }: BoardProps & { list: boolean }) {
   const stage = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const [preview, setPreview] = useState<{ key: string; box: Placement }>()
@@ -65,7 +66,7 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
   const area = backdrop ? bounds([...items, scene]) : !items.length ? start
     : labels.length && !notes.length ? bounds([...items, start]) : bounds(items)
   const [spot, setSpot] = useState<Point>()
-  const camera = useCanvasView(area, list, free && mayPost ? setSpot : undefined)
+  const camera = useCanvasView(area, list, free && mayPost ? setSpot : undefined, phone && backdrop ? scene : undefined)
   const { x, y, scale } = camera.view
   useEffect(() => setSpot(undefined), [x, y, scale])
   useEffect(() => {
@@ -76,7 +77,7 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
   const latestMine = notes.findLast(note => note.mine)
   const previousId = useRef(latestMine?.id)
   useLayoutEffect(() => {
-    if (!presenting && !list && latestMine && latestMine.id !== previousId.current) camera.reveal(noteRect(latestMine))
+    if (!presenting && !list && latestMine && latestMine.id !== previousId.current) camera.reveal(noteRect(latestMine), phone)
     previousId.current = latestMine?.id
   }, [latestMine?.id])
 
@@ -164,8 +165,8 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
   function writeHere(point: Point) {
     setSpot(undefined)
     open({ type: 'write', section: 0, point: {
-      x: coordinate((point.x - x) / scale - 111),
-      y: coordinate((point.y - y) / scale - 93),
+      x: coordinate((point.x - x) / scale - stickySize.width / 2),
+      y: coordinate((point.y - y) / scale - stickySize.height / 2),
     } })
   }
 
@@ -189,16 +190,16 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
         if (host && !busy && e.dataTransfer.files.length) addImage(e.dataTransfer.files[0])
       }}>
       {spot && mayPost && <div className="note-spot" style={{ left: spot.x, top: spot.y }}>
-        <button className="note-here" onClick={() => writeHere(spot)}
+        {!phone && <button className="note-here" onClick={() => writeHere(spot)}
           style={{ top: spot.y < 65 ? 12 : -58, left: Math.max(-spot.x + 6, Math.min(-62, camera.frame.current!.clientWidth - spot.x - 130)) }}>
           <Plus size={17}/>Note here
-        </button>
+        </button>}
       </div>}
-      {!list && !presenting && labels.length > 0 && scale < .55 && !spot &&
+      {!phone && !list && !presenting && labels.length > 0 && scale < .55 && !spot &&
         <button type="button" className="read-prompts" onClick={() => open({ type: 'prompts' })}>
           <Tags size={17}/>Read prompts
         </button>}
-      {!spot && free && !notes.length && !backdrop && !images.length && !labels.length &&
+      {!phone && !spot && free && !notes.length && !backdrop && !images.length && !labels.length &&
         <div className="free-start">
           {presenting ? <>
             <img src={sticker} alt="" />
@@ -226,6 +227,7 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
         </ul>}
         {!list && labels.map((label, i) => <SectionGuide key={i} label={label} index={i}
           camera={camera} host={host} busy={busy} edit={() => open({ type: 'theme' })}
+          read={phone ? () => open({ type: 'prompts' }) : undefined}
           move={p => updateGuides({ visible: true, labels: labels.map((l, j) => i === j ? { ...l, ...p } : l) })} />)}
         {notes.map(note => list
           ? <button key={note.id} className={'sticky ' + note.color} onClick={() => open({ type: 'read', note })}>
@@ -246,7 +248,7 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
               {host && <button className="icon-button rename" aria-label={'Rename section ' + (i + 1)}
                 onClick={() => open({ type: 'renameSection', section: i })}><Pencil size={16} /></button>}
             </div>
-            {mayPost && <button className="add-note" onClick={() => open({ type: 'write', section: i })}><Plus size={19} />Add note</button>}
+            {mayPost && !phone && <button className="add-note" onClick={() => open({ type: 'write', section: i })}><Plus size={19} />Add note</button>}
             {!notes.length && <p className="empty">{mayPost ? 'Be the first to add a note!' : 'No notes yet'}</p>}
             <div className="notes">
               {notes.map(note => <button key={note.id} className={'sticky ' + note.color} onClick={() => open({ type: 'read', note })}>
@@ -269,7 +271,15 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
         })}
       </div>
     </div>
-    <div className="tools">
+    {phone && mayPost && <button className="phone-add" aria-label={spot ? 'Note here' : 'New note'}
+      style={spot ? {
+        left: 'clamp(max(12px, env(safe-area-inset-left)), ' + (spot.x - 28) + 'px, calc(100% - 68px - env(safe-area-inset-right)))',
+        top: spot.y < 86 ? spot.y + 14 : spot.y - 70,
+      } : undefined}
+      onClick={() => spot ? writeHere(spot) : open({ type: 'write', section: 0 })}>
+      <Plus size={28}/>
+    </button>}
+    {!phone && <div className="tools">
       {!list && <div className="zoom-tools">
         <button className="icon-button" title="Zoom out" aria-label="Zoom out" onClick={() => camera.zoom(-.2)} disabled={scale <= camera.limit}><Minus size={19}/></button>
         <button className="zoom-percent" title="Reset zoom" aria-label="Reset zoom" onClick={() => camera.zoom(0)}>{Math.round(scale * 100) || '<1'}%</button>
@@ -289,6 +299,6 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
         {!free && <button title="Arrange sections" aria-label="Arrange sections" onClick={() => open({ type: 'layout' })}><LayoutGrid /><span>Layout</span></button>}
       </div>}
       {mayPost && <button className="button primary quick-add" aria-label="New note" onClick={() => open({ type: 'write', section: 0 })}><Plus size={21}/><span>New note</span></button>}
-    </div>
+    </div>}
   </>
 }

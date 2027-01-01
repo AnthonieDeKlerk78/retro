@@ -10,9 +10,17 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 2. Select the room code to display a QR code or copy an invite link. Guests can also type the code and a nickname on the home page. The invitation can include the built-in theme name. Uploaded images and feedback stay out of the link.
 3. Select **New note** or use **Add note** in a section. Use **Badge** to choose an icon and color for your nickname. Pick your ink, lettering, paper and trim. Add a sticker or tap the pencil to draw one. The next note starts with the same badge and styling, with room for a new drawing. Tap a posted note to read it in full. Guests can edit and remove their own notes. Hosts can remove any note or pause posting.
 4. In **Fixed sections**, drag the dotted grip to place your note, or focus it and use the arrow keys. Hosts can arrange anyone's notes. The positions adapt to the available space on each screen. Swipe across sections on a phone. The zoom buttons change the note size. Use **Theme** to change the board for everyone, or the palette on a section to give it a separate theme. Choose **Image**, upload a picture, then open its thumbnail and choose **Use as fixed board background**.
-5. On **Movable sections** boards, phones start in **List**. Switch to **Canvas** to see the layout. Hosts can drag handles to move and resize sections and pictures. **Layout** resets the section positions.
+5. On **Movable sections** boards, drag open space to pan and pinch to zoom. Hosts can drag handles to move and resize sections and pictures. **Layout** resets the section positions.
 6. **New board** creates a separate workspace and switches everyone to it. Use the tabs to revisit earlier boards. **Bring everyone here** takes the group to the selected board and sets it as the default for new arrivals. Notes in progress still go to their original board.
 7. Use **Download Markdown** in the host menu to keep a copy of the feedback, then **End session** to delete the boards, notes and images.
+
+### Joining on a phone
+
+Scan the QR code and enter your name. Turn the phone sideways for a wider view. The site requests full screen and landscape when you join on a supported phone. Otherwise the board fills the browser window. Guests see only the board the host has shared. The host can switch the group to another board with **Bring everyone here**.
+
+Tap **+** to write a note, pick a color and post. **Customize** opens the extra lettering, sticker and drawing tools. Pinch to zoom in on the small notes or tap one to read it. Swipe between fixed sections.
+
+On a free-form board, drag the background to explore and drag your own stickies to move them. For a precise spot, tap the background first. The **+** moves there for a few seconds. If the host has enabled headings, tap a heading to read its prompt.
 
 ### Free-form boards and TV displays
 
@@ -20,7 +28,6 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 
 - **Show sections** starts off. Turn it on to add up to eight floating headings. On the sailing backdrop, the five questions appear by their landmarks. Hosts can drag headings, tap one to edit the prompts, or use **Show sections** and **Hide sections** on the toolbar, including during a presentation. Everyone sees the same headings. When zoomed out, use **Read prompts** to see the full text.
 - Headings never collect or move notes. The Markdown export lists visible prompts separately from the feedback. Switching back to a structured view restores the original sections. Notes added in free-form appear in the first section in that view.
-
 - Tap open space and choose **Note here**, double-click a spot, or use **New note** for automatic spacing. Drag a sticky anywhere, holding it near an edge to scroll further. Guests move their own notes and the host can move any note. Arrow keys nudge a focused sticky.
 - Drag open space to pan. Pinch or hold Ctrl or Command and scroll to zoom. **Fit board to screen** follows the group as notes spread out. Manual zoom or pan pauses automatic fitting on that device. **List** shows the full messages.
 - Choose **Present** or press **F** on the TV computer. The QR code opens the join form with the room code filled in. **Hide QR code** gives the board the entire display. Move the pointer or tap to reveal **Show QR code**, the board tabs and zoom controls. Press **F** or **Esc** to exit. If the browser declines native full screen, presentation fills the browser window.
@@ -37,7 +44,7 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 | Storm | What could stop us? |
 | Island | What’s precious to us? |
 
-On a large screen, use the plus by a landmark to post directly to it. The map shows each area's latest note and a count. Select the landmark to see all its notes. On a phone, tap a landmark and use **Add note** under the map. Switch back to the full map on a larger display with **Full map**.
+On a large screen, use the plus by a landmark to post directly to it. The map shows each area's latest note and a count. Select the landmark to see all its notes. On a phone, tap a landmark to see its notes on the map, then tap **+** to post there. Tap the open map to close the notes.
 
 A host can apply the map to any board with exactly five sections from **Theme**. Existing sections keep their titles and notes and are assigned to the landmarks in the order above. Switch to another theme to add more sections.
 

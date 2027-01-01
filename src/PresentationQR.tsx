@@ -4,8 +4,9 @@ import { QRCodeSVG } from 'qrcode.react'
 import type { CanvasBoard } from './rooms'
 
 export function inviteLink(code: string, focus?: CanvasBoard) {
-  return location.origin + location.pathname + '#join=' + code +
-    (focus?.mode === 'fixed' && focus.theme !== 'meadow' ? '&theme=' + focus.theme : '')
+  const themed = focus && focus.mode !== 'canvas' && !focus.backgroundId &&
+    focus.theme !== 'blank' && focus.theme !== 'meadow'
+  return location.origin + location.pathname + '#join=' + code + (themed ? '&theme=' + focus.theme : '')
 }
 
 export function PresentationQR({ code, focus }: { code: string; focus?: CanvasBoard }) {

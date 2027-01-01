@@ -24,7 +24,7 @@ test('phone authors can draw, sign, and drag a free-form note beyond the screen'
     await button(phone, 'New note').tap()
     await expect(phone.getByRole('combobox')).toHaveCount(0)
     await phone.getByLabel('Your note').fill('Visit the planetarium')
-    for (const name of ['green', 'serif', 'Violet ink', 'lines', 'pin', 'Customize my badge',
+    for (const name of ['Customize', 'green', 'serif', 'Violet ink', 'lines', 'pin', 'Customize my badge',
       'Fox badge', 'Berry badge color', 'Done', 'Draw a sticker', 'Blue pen']) await button(phone, name).tap()
     const pad = phone.getByRole('img', { name: 'Draw your sticker' })
     await pad.tap()
@@ -57,9 +57,11 @@ test('phone authors can draw, sign, and drag a free-form note beyond the screen'
     expect(await card.evaluate(el => el.style.left)).toBe(left)
     await card.tap()
     await button(phone, 'Edit note').tap()
+    await button(phone, 'Customize').tap()
     await expect(button(phone, 'Draw a sticker')).toHaveAttribute('aria-pressed', 'true')
     await button(phone, 'Close').tap()
     await button(phone, 'New note').tap()
+    await button(phone, 'Customize').tap()
     for (const name of ['green', 'serif', 'Violet ink', 'lines', 'pin', 'No sticker']) {
       await expect(button(phone, name)).toHaveAttribute('aria-pressed', 'true')
     }
@@ -77,8 +79,8 @@ test('phone authors can draw, sign, and drag a free-form note beyond the screen'
     await button(host, 'Post note').click()
     const second = phone.locator('.free-sticky').filter({ hasText: 'A second idea' })
     await expect(second).toHaveAttribute('data-movable', 'false')
-    await button(phone, 'List view').tap()
-    await expect(phone.locator('.list-contents .sticky')).toHaveCount(2)
+    await expect(button(phone, 'List view')).toHaveCount(0)
+    await expect(phone.locator('.free-sticky')).toHaveCount(2)
   } finally {
     await phone.close()
   }
@@ -157,11 +159,15 @@ test('optional headings move and hide for everyone without assigning or moving n
     await expect(headings).toHaveCount(5)
     await expect(phone.locator('[data-section]')).toHaveCount(0)
     await expect(button(phone, 'Hide sections')).toHaveCount(0)
-    await button(phone, 'Read prompts').tap()
+    await headings.nth(2).locator('button').tap()
     await expect(phone.getByRole('dialog').getByText('Things to leave behind')).toBeVisible()
     await button(phone, 'Close').tap()
 
-    // Deliberately post above the entire illustrated backdrop.
+    // Start with a full-screen backdrop and pan down to post above it.
+    await phone.mouse.move(80, 120)
+    await phone.mouse.down()
+    await phone.mouse.move(80, 450, { steps: 6 })
+    await phone.mouse.up()
     await phone.locator('.board-frame').tap({ position: { x: 80, y: 110 } })
     await button(phone, 'Note here').tap()
     await expect(phone.getByRole('combobox')).toHaveCount(0)
@@ -169,7 +175,7 @@ test('optional headings move and hide for everyone without assigning or moving n
     await button(phone, 'Post note').tap()
     await expect(host.locator('.free-sticky')).toHaveCount(1)
     const sticky = await position(host, '.free-sticky')
-    expect(parseFloat(sticky[1]) + 186).toBeLessThan(-450)
+    expect(parseFloat(sticky[1]) + 94).toBeLessThan(-450)
 
     const heading = button(host, 'Move or edit heading 1')
     const before = await position(host, '.free-guide')
@@ -198,6 +204,53 @@ test('optional headings move and hide for everyone without assigning or moving n
     await button(host, 'Apply to everyone').click()
     await expect(headings.first()).toHaveText('Old habits')
     expect(await position(phone, '.free-sticky')).toEqual(sticky)
+  } finally {
+    await phone.close()
+  }
+})
+
+test('phone guests fill the screen, rotate, pinch to read and have just one add control', async ({ page: host, browser }) => {
+  const code = await create(host)
+  await button(host, 'Board theme').click()
+  await button(host, 'Sailing').click()
+  await button(host, 'Apply to everyone').click()
+  await expect(host.locator('.free-backdrop.voyage')).toBeVisible()
+  const phone = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
+  try {
+    await phone.goto('/#join=' + code)
+    await phone.getByLabel('Your name').fill('Kim')
+    await button(phone, 'Join session').tap()
+    const frame = phone.locator('.board-frame')
+    const map = phone.locator('.free-backdrop')
+    await expect(map).toBeVisible()
+    await expect(phone.locator('.room-top, .tools, .view-options, .board-strip, .zoom-tools')).toHaveCount(0)
+    await expect(phone.getByRole('button')).toHaveCount(1)
+    await expect(button(phone, 'New note')).toHaveText('')
+    for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      await phone.setViewportSize(size)
+      await expect.poll(() => frame.boundingBox()).toEqual({ x: 0, y: 0, ...size })
+      await expect.poll(async () => {
+        const r = (await map.boundingBox())!
+        return r.x <= .1 && r.y <= .1 && r.x + r.width >= size.width - .1 && r.y + r.height >= size.height - .1
+      }).toBeTruthy()
+    }
+    await button(phone, 'New note').tap()
+    await expect(button(phone, 'Shuffle')).toHaveCount(0)
+    await phone.getByLabel('Your note').fill('Sail together')
+    await button(phone, 'Post note').tap()
+    const card = phone.locator('.free-sticky')
+    await expect(card).toBeVisible()
+    const before = (await card.boundingBox())!
+    expect(before.width).toBeLessThan(65)
+    const touch = await phone.context().newCDPSession(phone)
+    const fingers = (delta: number) => [{ x: 422 - delta, y: 195, id: 0 }, { x: 422 + delta, y: 195, id: 1 }]
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(54) })
+    for (const d of [70, 110, 165]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(d) })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(async () => (await card.boundingBox())!.width).toBeGreaterThan(before.width * 2.5)
+    await expect(phone.getByRole('dialog')).toHaveCount(0)
+    await card.tap()
+    await expect(phone.getByRole('dialog')).toContainText('Sail together')
   } finally {
     await phone.close()
   }

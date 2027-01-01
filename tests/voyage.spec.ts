@@ -20,16 +20,45 @@ test('one scene holds five distinct prompts, shared with a mobile guest', async 
     await phone.getByLabel('Your name').fill('Sam')
     await button(phone, 'Join session').tap()
     await expect(page.locator('.live-initials span')).toHaveAttribute('title', 'Sam')
-    await expect(phone.locator('.live-initials span')).toHaveAttribute('title', 'Alex')
+    await expect(phone.locator('.room-top, .live-initials, .tools, .sail-focus, .sail-add, nav')).toHaveCount(0)
+    await expect(phone.locator('.lucide-plus')).toHaveCount(1)
+    const map = phone.locator('[data-surface="fixed"] [data-pointer-map]')
+    await expect(map).toBeVisible()
+    const initial = (await map.boundingBox())!
+    expect(initial.height).toBeCloseTo(844, 0)
+    expect(initial.width).toBeGreaterThan(390)
+    const touch = await phone.context().newCDPSession(phone)
+    const pinch = (distance: number) => [{ x: 195 - distance, y: 422 }, { x: 195 + distance, y: 422 }]
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pinch(80) })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pinch(126) })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(async () => (await map.boundingBox())!.width).toBeGreaterThan(initial.width * 1.25)
+    await phone.reload()
+
+    // A portrait phone can see only a slice of the full-height map at a time.
+    async function selectLandmark(i: number) {
+      const question = map.locator('[data-section="' + i + '"] .sail-question')
+      await expect(question).toBeVisible()
+      for (let step = 0; step < 5; step++) {
+        const { x, width } = (await question.boundingBox())!
+        const dx = Math.max(-300, Math.min(300, 195 - x - width / 2))
+        if (Math.abs(dx) < 10) break
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195 - dx / 2, y: 170 }] })
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195 + dx / 2, y: 170 }] })
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      }
+      await expect(question).toBeInViewport({ ratio: .98 })
+      await question.tap()
+      await expect(question).toHaveAttribute('aria-pressed', 'true')
+    }
+
     for (const [i, { name, title }] of landmarks.entries()) {
-      const area = phone.locator('.sail-map [data-section="' + i + '"]')
-      await expect(area.locator('.sail-question')).toBeInViewport({ ratio: .98 })
-      await button(area, 'View ' + name + ' notes').tap()
-      await expect(phone.locator('.sail-focus h2')).toHaveText(title)
+      await selectLandmark(i)
       if (!i) await expect(page.locator('.live-pointer span')).toHaveText('Sam')
-      await button(phone, 'Add note').tap()
+      await button(phone, 'New note').tap()
       const dialog = phone.getByRole('dialog')
       await expect(dialog.getByRole('combobox')).toHaveValue(String(i))
+      await expect(dialog.locator('option:checked')).toHaveText(title)
       await dialog.getByLabel('Your note').fill('My idea for ' + name)
       await button(dialog, 'Post note').tap()
       await expect(dialog).toHaveCount(0)
@@ -51,8 +80,37 @@ test('one scene holds five distinct prompts, shared with a mobile guest', async 
     await expect(button(page, 'Reset zoom')).toHaveText('120%')
     await button(page, 'Reset zoom').click()
     await phone.reload()
-    await phone.locator('.spot-storm .sail-question').tap()
-    await expect(phone.locator('.sail-focus .pin-card')).toHaveCount(2)
+    await selectLandmark(3)
+    const stormNotes = phone.locator('.spot-storm .sail-spread .sticky')
+    await expect(stormNotes).toHaveCount(2)
+    await stormNotes.filter({ hasText: 'My idea for Storm' }).tap()
+    await button(phone, 'Edit note').tap()
+    await phone.getByLabel('Your note').fill('My updated idea')
+    await button(phone, 'Save changes').tap()
+    await expect(stormNotes.filter({ hasText: 'My updated idea' })).toHaveCount(1)
+
+    // A busy landmark stays on the map and still reaches its oldest note.
+    for (let i = 0; i < 5; i++) {
+      await button(page, 'Add note to Storm').click()
+      await page.getByLabel('Your note').fill('Another risk ' + i)
+      await button(page, 'Post note').click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+    await button(phone, 'Older notes').tap()
+    await expect(stormNotes).toHaveCount(1)
+    await expect(stormNotes).toContainText('My updated idea')
+
+    await button(page, 'Add image').click()
+    const upload = page.getByRole('dialog')
+    await upload.locator('input[type=file]').setInputFiles('public/themes/meadow.webp')
+    await upload.getByLabel('Image description').fill('Postcard')
+    await button(upload, 'Add image').click()
+    await phone.setViewportSize({ width: 844, height: 390 })
+    await expect.poll(async () => (await map.boundingBox())!.width).toBeCloseTo(844, 0)
+    await expect(phone.locator('.spot-island .sail-question')).toBeInViewport({ ratio: .98 })
+    await button(phone, 'Open image Postcard').tap()
+    await expect(phone.getByRole('dialog', { name: 'Postcard' })).toBeVisible()
+    await button(phone, 'Close').tap()
     await button(page, 'Present').click()
     await expect(page.locator('.sail-map')).toBeVisible()
     await expect(button(page, 'Add note to Sun')).toHaveCount(0)
