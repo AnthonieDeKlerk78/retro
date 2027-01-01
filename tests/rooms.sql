@@ -387,6 +387,55 @@ begin
 end;
 $$;
 
+-- Each of the five Voyage landmarks is a regular, stable feedback section.
+do $$
+declare
+  settings jsonb := '{"mode":"fixed","theme":"voyage"}';
+  setup jsonb := settings || '{"name":"Host","title":"Sailing","layout":"columns",
+    "sections":["Anchor","Sun","Ship","Storm","Island"]}';
+  extra jsonb := '{"title":"Extra","x":0,"y":0,"width":432}';
+  host jsonb;
+  guest jsonb;
+  first_board jsonb;
+  next_board jsonb := jsonb_build_object('id',gen_random_uuid());
+  snapshot jsonb;
+  notes jsonb;
+begin
+  perform pg_temp.expect_error('create', setup || '{"sections":["A","B","C","D"]}');
+  host := public.board_request('create', setup);
+  assert host #> '{board,boards,0}' @> settings;
+  first_board := jsonb_build_object('boardId',host #> '{board,boards,0,id}');
+  host := (host - 'board') || '{"clientVersion":2}';
+  guest := public.board_request('join', jsonb_build_object('code',host->'code','name','Sam')) - 'board';
+  for i in 0..4 loop
+    snapshot := public.board_request('add', guest || first_board || jsonb_build_object(
+      'id',gen_random_uuid(),'section',i,'color','yellow','message',setup->'sections'->i));
+    assert snapshot->'notes' @> jsonb_build_array(jsonb_build_object('section',i,'message',setup->'sections'->i));
+  end loop;
+  perform pg_temp.expect_error('add', guest || first_board || jsonb_build_object(
+    'id',gen_random_uuid(),'section',5,'color','yellow','message','Off the map'));
+  perform pg_temp.expect_error('addSection', host || first_board || extra);
+  perform pg_temp.expect_error('sectionTheme', host || first_board || '{"section":1,"theme":"voyage"}');
+  snapshot := public.board_request('setTheme', host || first_board || '{"mode":"canvas","theme":"ocean"}');
+  notes := snapshot->'notes';
+  assert jsonb_array_length(notes) = 5;
+  perform pg_temp.expect_error('setTheme', guest || first_board || settings);
+  snapshot := public.board_request('setTheme', host || first_board || settings);
+  assert snapshot #> '{boards,0}' @> settings and snapshot->'notes' = notes;
+
+  perform pg_temp.expect_error('newBoard', host || setup || next_board || '{"sections":["A","B","C","D","E","F"]}');
+  snapshot := public.board_request('newBoard', host || setup || next_board);
+  assert snapshot #> '{boards,1}' @> settings and snapshot->'focusBoardId' = next_board->'id';
+  perform public.board_request('setTheme', host || first_board || '{"mode":"fixed","theme":"meadow"}');
+  perform public.board_request('addSection', host || first_board || extra);
+  perform pg_temp.expect_error('setTheme', host || first_board || settings);
+  snapshot := public.board_request('read', host);
+  assert snapshot #>> '{boards,0,theme}' = 'meadow' and snapshot->'notes' = notes;
+  assert jsonb_array_length(snapshot #> '{boards,0,sections}') = 6;
+  perform public.board_request('end', host);
+end;
+$$;
+
 reset role;
 do $$
 begin

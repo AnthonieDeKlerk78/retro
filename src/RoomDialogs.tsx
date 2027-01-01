@@ -79,7 +79,7 @@ export function RoomDialogs({ dialog, board, current, access, open, busy, save, 
       {warning}
       {host && !presenting && current.backgroundId !== image.id &&
         <button className="text-button use-background" disabled={busy} onClick={() =>
-          save({ action: 'setTheme', boardId: current.id, mode: 'fixed', theme: current.theme, backgroundId: image.id })}>Use as fixed board background</button>}
+          save({ action: 'setTheme', boardId: current.id, mode: 'fixed', theme: current.theme === 'voyage' ? 'meadow' : current.theme, backgroundId: image.id })}>Use as fixed board background</button>}
       {host && !presenting && <button className="text-button danger-text" onClick={() => open({ type: 'removeImage', imageId: image.id })}>
         <Trash2 size={17} />Remove image</button>}
     </Modal>

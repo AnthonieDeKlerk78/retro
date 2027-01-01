@@ -5,7 +5,7 @@ import { BoardPhoto } from './BoardImages'
 import { NotePaper } from './CreativeNote'
 import { bounds, freeSpace, objects } from './geometry'
 import { arrangePins, pinInset, type Pin } from './pins'
-import { colors, type Note } from './rooms'
+import { colors, type Note, type CanvasBoard } from './rooms'
 import './fixed.css'
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max))
@@ -66,11 +66,12 @@ function PinCard({ note, origin, layout, scale, board, presenting, busy, save, o
   </div>
 }
 
-function PinPanel({ index, scale, ...props }: BoardProps & { index: number; scale: number }) {
+export function PinPanel({ index, scale, ...props }: BoardProps & { index: number; scale: number }) {
   const { current, board, presenting, open } = props
   const frame = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 320, height: 340 })
   const section = current.sections[index]
+  const sailing = current.theme === 'voyage'
   const notes = board.notes.filter(n => n.boardId === current.id && n.section === index)
   const host = board.host && !presenting
   const mayPost = !presenting && (board.host || !board.locked)
@@ -87,15 +88,15 @@ function PinPanel({ index, scale, ...props }: BoardProps & { index: number; scal
   }, [])
 
   return <section data-section={index} className={'pin-panel ' + colors[index % colors.length] +
-    (section.theme ? ' scene ' + section.theme : '')}>
+    (section.theme && !sailing ? ' scene ' + section.theme : '')}>
     <div className="pin-title">
       <h2>{section.title}</h2>
       <span className="counter">{notes.length}</span>
       {host && <>
         <button title="Rename section" aria-label={'Rename section ' + (index + 1)}
           onClick={() => open({ type: 'renameSection', section: index })}><Pencil size={16}/></button>
-        <button title="Section theme" aria-label={'Section ' + (index + 1) + ' theme'}
-          onClick={() => open({ type: 'theme', section: index })}><Palette size={18}/></button>
+        {!sailing && <button title="Section theme" aria-label={'Section ' + (index + 1) + ' theme'}
+          onClick={() => open({ type: 'theme', section: index })}><Palette size={18}/></button>}
       </>}
     </div>
     <div ref={frame} className="pin-scroll">
@@ -108,6 +109,13 @@ function PinPanel({ index, scale, ...props }: BoardProps & { index: number; scal
     </div>
     {mayPost && notes.length > 0 && <button className="pin-add" onClick={write}><Plus size={18}/>Add note</button>}
   </section>
+}
+
+export function nextSpace(current: CanvasBoard, width: number) {
+  const { sections, images } = objects(current, [])
+  const items = [...sections, ...images]
+  const area = bounds(items)
+  return freeSpace(items, { x: area.x + area.width / 2, y: area.y + area.height / 2 }, width)
 }
 
 export function FixedBoard(props: BoardProps) {
@@ -154,13 +162,7 @@ export function FixedBoard(props: BoardProps) {
     update()
     return () => { observer.disconnect(); el.removeEventListener('scroll', update) }
   }, [count])
-  function next(width: number) {
-    const { sections, images } = objects(current, [])
-    const items = [...sections, ...images]
-    const area = bounds(items)
-    return freeSpace(items, { x: area.x + area.width / 2, y: area.y + area.height / 2 }, width)
-  }
-  function addImage(file?: File) { open({ type: 'addImage', placement: next(420), file }) }
+  function addImage(file?: File) { open({ type: 'addImage', placement: nextSpace(current, 420), file }) }
 
   return <>
     <div data-surface="fixed" className={'fixed-stage scene ' + current.theme + (background ? ' custom-scene' : '')}
@@ -196,7 +198,7 @@ export function FixedBoard(props: BoardProps) {
       </div>
       {host && <div className="host-tools">
         <button title="Add section" aria-label="Add section" disabled={count >= 8}
-          onClick={() => open({ type: 'addSection', placement: next(432) })}><PanelsTopLeft/><span>Section</span></button>
+          onClick={() => open({ type: 'addSection', placement: nextSpace(current, 432) })}><PanelsTopLeft/><span>Section</span></button>
         <button title="Add image" aria-label="Add image" onClick={() => addImage()}><ImagePlus/><span>Image</span></button>
       </div>}
       {!presenting && (host || !board.locked) &&

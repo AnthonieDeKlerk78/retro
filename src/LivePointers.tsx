@@ -20,9 +20,12 @@ function worldView(frame: HTMLElement) {
 function measure(frame: HTMLElement) {
   const sections = new Map<number, DOMRect>()
   frame.querySelectorAll<HTMLElement>('[data-section]').forEach(section => {
-    sections.set(Number(section.dataset.section), section.getBoundingClientRect())
+    const index = Number(section.dataset.section)
+    // The map and its detail panel can show the same section at once.
+    if (!sections.has(index)) sections.set(index, section.getBoundingClientRect())
   })
-  return { bounds: frame.getBoundingClientRect(), world: worldView(frame), sections }
+  const map = frame.querySelector('[data-pointer-map]')?.getBoundingClientRect()
+  return { bounds: frame.getBoundingClientRect(), world: worldView(frame), sections, map }
 }
 
 // Within a section, use fractions of that section so a phone and a display
@@ -42,7 +45,9 @@ function locate(e: PointerEvent, frame: HTMLElement, surface: Props['surface']):
     const world = worldView(frame)
     return world ? { surface, x: (x - world.left) / world.scale, y: (y - world.top) / world.scale } : null
   }
-  return { surface, x: (x - bounds.left) / bounds.width, y: (y - bounds.top) / bounds.height }
+  const area = frame.querySelector('[data-pointer-map]')?.getBoundingClientRect() ?? bounds
+  if (x < area.left || y < area.top || x > area.right || y > area.bottom) return null
+  return { surface, x: (x - area.left) / area.width, y: (y - area.top) / area.height }
 }
 
 type Layout = ReturnType<typeof measure>
@@ -57,7 +62,7 @@ function Pointer({ peer, layout, surface }: { peer: Peer; layout: Layout; surfac
     x = world.left - bounds.left + p.x * world.scale
     y = world.top - bounds.top + p.y * world.scale
   } else {
-    const rect = p.section === undefined ? bounds : sections.get(p.section)
+    const rect = p.section === undefined ? layout.map ?? bounds : sections.get(p.section)
     if (!rect) return null
     x = rect.left - bounds.left + p.x * rect.width
     y = rect.top - bounds.top + p.y * rect.height

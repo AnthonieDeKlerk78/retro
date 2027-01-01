@@ -2,7 +2,7 @@ export const colors = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange'] as
 export type Color = (typeof colors)[number]
 export type Layout = 'columns' | 'rows' | 'grid'
 export const themes = ['meadow', 'ocean', 'cosmos', 'cork'] as const
-export type Theme = (typeof themes)[number]
+export type Theme = (typeof themes)[number] | 'voyage'
 export type BoardMode = 'fixed' | 'canvas'
 export type NoteStyle = {
   font: 'hand' | 'round' | 'mono'

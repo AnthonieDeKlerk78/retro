@@ -3,6 +3,7 @@ import { Columns3, LayoutGrid, Plus, Rows3, X } from 'lucide-react'
 import { ModePicker, ThemePicker } from './ThemePicker'
 import { Modal } from './ui'
 import { noteId, type CanvasBoard, type BoardMode, type Theme, type Change, type Layout, type Placement } from './rooms'
+import { landmarks } from './voyage'
 
 const layouts = [
   { id: 'columns', icon: Columns3, label: 'Columns' },
@@ -20,13 +21,40 @@ function LayoutPicker({ layout, setLayout }: { layout: Layout; setLayout: (layou
   </fieldset>
 }
 
-export function SectionFields({ sections, setSections, layout, setLayout, mode, setMode, theme, setTheme }: {
-  mode: BoardMode; setMode: (mode: BoardMode) => void; theme: Theme; setTheme: (theme: Theme) => void
-  sections: string[]; setSections: (sections: string[]) => void
-  layout: Layout; setLayout: (layout: Layout) => void
-}) {
+// Keep the two drafts separate so trying the map preserves any custom sections.
+export function useBoardDraft(initial: string[], initialMode: BoardMode, initialTheme: Theme) {
+  const [sections, setSections] = useState(initial)
+  const [questions, setQuestions] = useState(() => landmarks.map(item => item.question))
+  const [layout, setLayout] = useState<Layout>('columns')
+  const [theme, setTheme] = useState<Theme>(initialTheme === 'voyage' ? 'meadow' : initialTheme)
+  const [view, setView] = useState<BoardMode | 'voyage'>(initialTheme === 'voyage' ? 'voyage' : initialMode)
+  const voyage = view === 'voyage'
+  const settings = {
+    mode: view === 'voyage' ? 'fixed' as const : view,
+    theme: voyage ? 'voyage' as const : theme,
+    layout,
+    sections: voyage ? questions.map((q, i) => landmarks[i].name + ' · ' + q.trim()) : sections.map(s => s.trim()),
+  }
+  const valid = (voyage ? questions : sections).every(value => value.trim())
+  return { settings, valid, view, setView, sections, setSections, questions, setQuestions, setTheme, setLayout }
+}
+
+export function SectionFields({ draft }: { draft: ReturnType<typeof useBoardDraft> }) {
+  const { sections, setSections, questions, setQuestions, view, setView, settings, setLayout, setTheme } = draft
   return <>
-    <fieldset className="section-list">
+    <div className="board-options">
+      <ModePicker mode={view} setMode={setView} onSail={() => setView('voyage')} />
+      {view === 'fixed' && <ThemePicker theme={settings.theme} setTheme={setTheme} />}
+      {view === 'canvas' && <LayoutPicker layout={settings.layout} setLayout={setLayout} />}
+    </div>
+    {view === 'voyage' ? <fieldset className="voyage-questions">
+      <legend>Landmark questions</legend>
+      {landmarks.map(({ name, question }, i) => <label key={name}>
+        <span>{name}</span>
+        <textarea rows={2} value={questions[i]} placeholder={question} required maxLength={40 - name.length - 3}
+          aria-label={name + ' question'} onChange={e => setQuestions(questions.map((q, index) => index === i ? e.target.value : q))} />
+      </label>)}
+    </fieldset> : <fieldset className="section-list">
       <legend>Board sections <small>{sections.length} / 8</small></legend>
       {sections.map((section, i) => <div className="section-field" key={i}>
         <span className="section-number">{i + 1}</span>
@@ -36,11 +64,7 @@ export function SectionFields({ sections, setSections, layout, setLayout, mode, 
           onClick={() => setSections(sections.filter((_, index) => index !== i))}><X size={18} /></button>
       </div>)}
       {sections.length < 8 && <button className="text-button" type="button" onClick={() => setSections([...sections, ''])}><Plus size={19} /> Add section</button>}
-    </fieldset>
-    <div className="board-options">
-      <ModePicker {...{ mode, setMode }} />
-      {mode === 'fixed' ? <ThemePicker {...{ theme, setTheme }} /> : <LayoutPicker layout={layout} setLayout={setLayout} />}
-    </div>
+    </fieldset>}
   </>
 }
 
@@ -62,10 +86,7 @@ export function BoardSetup({ current, dialog, onClose, save, busy, error }: {
   const isSection = dialog.type === 'addSection' || dialog.type === 'renameSection'
   const [title, setTitle] = useState(dialog.type === 'renameBoard' ? current.title
     : dialog.type === 'renameSection' ? current.sections[dialog.section].title : '')
-  const [sections, setSections] = useState(['Highlights', 'Questions'])
-  const [layout, setLayout] = useState<Layout>('columns')
-  const [mode, setMode] = useState(current.mode)
-  const [theme, setTheme] = useState(current.theme)
+  const draft = useBoardDraft(['Highlights', 'Questions'], current.mode, current.theme)
   const [id] = useState(noteId)
   const boardId = current.id
 
@@ -74,8 +95,8 @@ export function BoardSetup({ current, dialog, onClose, save, busy, error }: {
     if (busy) return
     const value = title.trim()
     switch (dialog.type) {
-      case 'newBoard': return save({ action: 'newBoard', id, title: value, sections: sections.map(s => s.trim()), layout, mode, theme })
-      case 'layout': return save({ action: 'layout', boardId, layout })
+      case 'newBoard': return save({ action: 'newBoard', id, title: value, ...draft.settings })
+      case 'layout': return save({ action: 'layout', boardId, layout: draft.settings.layout })
       case 'renameBoard': return save({ action: 'renameBoard', boardId, title: value })
       case 'renameSection': return save({ action: 'renameSection', boardId, section: dialog.section, title: value })
       case 'addSection': return save({ action: 'addSection', boardId, title: value, ...dialog.placement })
@@ -86,18 +107,18 @@ export function BoardSetup({ current, dialog, onClose, save, busy, error }: {
     <form onSubmit={submit}>
       {dialog.type === 'layout' ? <>
         <p className="hint">Rearrange all sections on this board. Notes stay in their sections.</p>
-        <LayoutPicker layout={layout} setLayout={setLayout} />
+        <LayoutPicker layout={draft.settings.layout} setLayout={draft.setLayout} />
       </> : <label className="field">
         {isSection ? 'Section name' : 'Board name'}
         <input data-focus value={title} placeholder={isSection ? 'e.g. Ideas for next time' : 'e.g. Day two'}
           required maxLength={isSection ? 40 : 50} onChange={e => setTitle(e.target.value)} />
       </label>}
       {dialog.type === 'newBoard' && <>
-        <SectionFields {...{ sections, setSections, layout, setLayout, mode, setMode, theme, setTheme }} />
+        <SectionFields draft={draft} />
         <p className="hint">Everyone in this session will switch to the new board. You can return to earlier boards at any time.</p>
       </>}
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" className="button primary wide" disabled={busy || (dialog.type !== 'layout' && !title.trim()) || sections.some(s => !s.trim())}>
+      <button type="submit" className="button primary wide" disabled={busy || (dialog.type !== 'layout' && !title.trim()) || !draft.valid}>
         {busy ? 'Saving…' : submitLabel}
       </button>
     </form>

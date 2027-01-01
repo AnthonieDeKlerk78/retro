@@ -1,0 +1,135 @@
+/* All five targets use the painted scene as a single, uncropped coordinate space. */
+.voyage-stage {
+  flex: 1; min-height: 0; display: flex; overflow: hidden;
+  --navy: #132f40;
+  --parchment: #fffdf4;
+  background: var(--navy);
+}
+.sail-viewport { min-width: 0; flex: 1; overflow: auto; overscroll-behavior: contain; }
+.sail-sheet {
+  container-type: size; display: grid; place-items: center; isolation: isolate; position: relative;
+  background: #225463;
+}
+.sail-sheet::before {
+  position: absolute; content: ''; inset: 0; z-index: -1;
+  background: url('/themes/voyage.webp') center / 100% 100% no-repeat;
+  filter: blur(12px); opacity: .55;
+}
+.sail-map {
+  container: map / size; width: min(100cqw, 194cqh); height: min(100cqh, 61cqw);
+  position: relative; background: url('/themes/voyage.webp') center / 100% 100% no-repeat;
+  box-shadow: 0 5px 19px #112e3533; isolation: isolate; overflow: hidden;
+}
+.landmark { position: absolute; width: 30%; height: 50%; user-select: none; }
+.spot-sun { top: 0; left: 3%; --accent: #f6cb6a; }
+.spot-storm { top: 0; right: 1%; height: 57%; --accent: #c5bde2; }
+.spot-ship { top: 19%; left: 35%; --accent: #ffb38e; }
+.spot-anchor { bottom: 0; left: 1%; --accent: #a7d7e5; }
+.spot-island { bottom: 0; right: 4%; height: 42%; --accent: #9bdbb7; }
+.sail-object { position: absolute; inset: 4% 10% 22%; border-radius: 44%; cursor: zoom-in; }
+.sail-object:focus-visible { outline-color: var(--parchment); }
+.sail-label {
+  position: absolute; left: 50%; top: 73%; transform: translate(-50%,-50%);
+  display: flex; align-items: center; gap: .7cqw; color: var(--navy);
+  width: max-content; max-width: 96%; padding: .6cqw .75cqw .6cqw 1cqw;
+  border: 1.5px solid var(--navy); border-radius: 1cqw;
+  background: var(--parchment); box-shadow: 0 .25cqw 0 #122e40, 0 .4cqw 1cqw #0a243224;
+  transition: background .14s ease-out;
+}
+.sail-object:hover + .sail-label, .sail-label:hover, .landmark.selected .sail-label { background: var(--accent); }
+.sail-question { display: grid; gap: .06cqw; text-align: left; overflow-wrap: anywhere; }
+.sail-question strong { display: flex; align-items: center; gap: .6cqw; font: 900 1.45cqw/1.1 var(--heading); letter-spacing: -.035em; }
+.sail-question strong span { min-width: 1.45em; padding: .14em .38em; background: var(--accent); border-radius: 12px; text-align: center; font: 750 1cqw/1.15 'DM Sans Variable',sans-serif; }
+.sail-question > span { font-size: 1.05cqw; line-height: 1.26; font-weight: 540; }
+.sail-add {
+  display: grid; place-items: center; flex: none; width: 2.8cqw; aspect-ratio: 1; border-radius: 50%;
+  color: var(--navy); background: var(--accent); border: 1.5px solid var(--navy);
+}
+.sail-add svg { width: 57%; height: auto; stroke-width: 2.7; }
+.sail-add:hover { color: white; background: var(--navy); }
+.spot-sun .sail-label { top: 75%; }
+.spot-storm .sail-label { top: 94%; }
+.spot-storm .sail-object { bottom: 8%; }
+.spot-anchor .sail-label { top: 15%; }
+.spot-anchor .sail-object { inset: 24% 13% 5%; }
+.spot-island .sail-label { top: 86%; }
+.spot-ship .sail-label { top: 92%; }
+.sail-deck {
+  position: absolute; left: 105%; top: 28%; width: min(11.5cqw, 22cqh); aspect-ratio: 1.14;
+  transform: translate(-50%, -50%) rotate(3deg); z-index: 1;
+}
+.spot-storm .sail-deck { left: -9%; top: 25%; transform: translate(-50%, -50%) rotate(-4deg); }
+.spot-anchor .sail-deck { left: 106%; top: 53%; }
+.spot-island .sail-deck { left: -8%; top: 55%; transform: translate(-50%, -50%) rotate(-3deg); }
+.spot-ship .sail-deck { left: 50%; top: 130%; transform: translate(-50%, -50%) rotate(-1deg); }
+.under-sheet { position: absolute; inset: 0; transform: rotate(-10deg); background-color: var(--note); box-shadow: 0 3px 6px #1234; border-radius: 3px; }
+.under-sheet + .under-sheet { transform: rotate(6deg); }
+.sail-deck .sticky { width: 100%; height: 100%; min-height: 0; }
+.sail-deck .note-paper { --step: 1.39cqw; --inset: .96cqw; --fold: 1.1cqw; min-height: 0; }
+.sail-deck .note-paper::before { zoom: .7; }
+.sail-deck .note-sheet { gap: .2cqw; padding: var(--inset) .75cqw .65cqw; }
+.sail-deck .note-paper .message { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.sail-deck .author { font-size: .9cqw; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.deck-count {
+  position: absolute; bottom: -.84cqw; right: -.85cqw; color: white; background: var(--navy);
+  border: 1px solid white; font-size: .94cqw; font-weight: 750; border-radius: 1.5em; padding: .2em .7em;
+}
+.deck-count:hover { background: var(--deep-purple); }
+.sail-focus {
+  width: clamp(318px, 36vw, 650px); min-height: 0; padding: 0 16px 18px; display: flex; flex-direction: column;
+  background: #f7f5ec; border-left: 2px solid var(--navy);
+}
+.sail-focus .pin-panel { flex: 1; min-height: 0; }
+.sail-focus .pin-title { padding-inline: 14px; }
+.sail-focus .pin-title::before { display: none; }
+.sail-focus .pin-title h2 { font-size: clamp(18px, 1.45vw, 24px); }
+.sail-bar { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; color: var(--navy); }
+.sail-bar button { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; font-weight: 750; min-width: 41px; height: 41px; border-radius: 13px; padding: 6px; }
+.sail-bar button:hover { background: #16293510; }
+.sail-bar span { font-size: 13px; font-weight: 650; }
+.voyage-stage.compact { flex-direction: column; overflow-y: auto; }
+.compact .sail-viewport { flex: none; height: clamp(160px, 61vw, 46%); }
+.compact .sail-focus { width: 100%; border-left: none; flex: 1; min-height: 280px; padding: 0 14px 12px; }
+.compact .sail-bar { margin: 1px 0 5px; }
+.compact .sail-focus .pin-title { min-height: 48px; padding: 6px 12px; }
+.compact .sail-focus .pin-title h2 { font-size: 17px; }
+.compact .sail-focus .pin-add { margin: 3px auto 7px; min-height: 35px; }
+.voyage-photos { margin-top: 4px; }
+.voyage-photos .fixed-photo { width: 62px; height: 42px; box-shadow: 0 0 0 1px #211f311a; }
+@container map (max-width: 870px) {
+  .sail-label { gap: 6px; padding: 5px 7px 5px 11px; border-radius: 14px; }
+  .sail-question strong { font-size: 17px; }
+  .sail-question > span { display: none; }
+  .sail-question strong span { font-size: 12px; }
+  .sail-add { width: 31px; }
+  .sail-deck .note-paper { --step: 1.7cqw; }
+  .sail-deck .note-paper .message { -webkit-line-clamp: 3; }
+  .sail-deck .author, .deck-count { font-size: 1.2cqw; }
+}
+@container map (max-width: 670px) or (max-height: 360px) {
+  .sail-deck, .sail-add { display: none; }
+  .sail-label { padding: 0; border-radius: 99px; }
+  .sail-question { min-height: 26px; padding: 0 9px; align-items: center; }
+  .sail-question strong { font-size: clamp(12px, 3.5cqw, 17px); gap: 5px; }
+  .sail-question strong span { font-size: 11px; }
+  .sail-question[aria-pressed=true] strong span { background: white; }
+  .landmark.selected .sail-label { box-shadow: 0 0 0 2px #fff, 0 3px 0 var(--navy); }
+  .spot-island .sail-label { top: 78%; }
+}
+
+.sail-focus .pin-panel[data-section="0"] { --note: #a7d7e5; }
+.sail-focus .pin-panel[data-section="1"] { --note: #f6cb6a; }
+.sail-focus .pin-panel[data-section="2"] { --note: #ffb38e; }
+.sail-focus .pin-panel[data-section="3"] { --note: #c5bde2; }
+.sail-focus .pin-panel[data-section="4"] { --note: #9bdbb7; }
+.home.scene.voyage { background: linear-gradient(155deg, #fff2d8 5%, #f6f4e9 44%, #b4d9d9); }
+.home.scene.voyage .welcome img {
+  margin: 28px 0 0; width: 100%; height: auto; border-radius: 17px;
+  box-shadow: 0 5px 0 #14374b; border: 2px solid #14374b; filter: none;
+}
+.home.voyage .welcome h1 { color: #14374b; font-size: clamp(40px, 5.8vw, 80px); }
+.home.voyage .welcome p { margin-top: 18px; color: #224352; }
+@media (max-width: 760px) {
+  .home.scene.voyage .welcome img { margin-top: 15px; width: min(85%, 300px); margin-inline: auto; }
+  .home.scene.voyage .landing { padding-bottom: 38px; }
+}

@@ -14,6 +14,22 @@ Stickies is a Vite and React whiteboard for short feedback sessions. The website
 6. **New board** creates a separate workspace and switches everyone to it. Use the tabs to revisit earlier boards. **Bring everyone here** takes the group to the selected board and sets it as the default for new arrivals. Notes in progress still go to their original board.
 7. Use **Download Markdown** in the host menu to keep a copy of the feedback, then **End session** to delete the boards, notes and images.
 
+### Sailing retro
+
+[Start a sailing retro](https://anthoniedeklerk78.github.io/retro/#voyage) or choose **Sailing retro** when creating a session or a new board. Edit the questions before starting. The five areas share [one illustrated backdrop](public/themes/voyage.webp).
+
+| Landmark | Feedback prompt |
+| --- | --- |
+| Anchor | What’s holding us back? |
+| Sun | What do we dream of? |
+| Ship | What do we want to take with us? |
+| Storm | What could stop us? |
+| Island | What’s precious to us? |
+
+On a large screen, use the plus by a landmark to post directly to it. The map shows each area's latest note and a count. Select the landmark to see all its notes. On a phone, tap a landmark and use **Add note** under the map. Switch back to the full map on a larger display with **Full map**.
+
+A host can apply the map to any board with exactly five sections from **Theme**. Existing sections keep their titles and notes and are assigned to the landmarks in the order above. Switch to another theme to add more sections.
+
 ### Live pointers
 
 Move your mouse or tap the board to point something out. People viewing the same board see your name next to a colored pointer. On different layouts it indicates the approximate area in the corresponding section. Idle pointers fade away. The pointer toggle hides other people's pointers on your screen. It does not stop sharing yours.

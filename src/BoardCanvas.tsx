@@ -182,7 +182,8 @@ export function BoardCanvas({ board, access, current, presenting, list, busy, op
         <button className="icon-button" aria-label="Fit board to screen" title="Fit board to screen" aria-pressed={camera.auto} onClick={camera.fit}><Maximize size={18}/></button>
       </div>}
       {host && <div className="host-tools">
-        <button title="Add section" aria-label="Add section" disabled={current.sections.length >= 8}
+        <button title={current.theme === 'voyage' ? 'Sailing retro uses five landmarks' : 'Add section'}
+          aria-label="Add section" disabled={current.theme === 'voyage' || current.sections.length >= 8}
           onClick={() => open({ type: 'addSection', placement: next(432) })}><PanelsTopLeft /><span>Section</span></button>
         <button title="Add image" aria-label="Add image" onClick={() => addImage()}><ImagePlus /><span>Image</span></button>
         <button title="Arrange sections" aria-label="Arrange sections" onClick={() => open({ type: 'layout' })}><LayoutGrid /><span>Layout</span></button>

@@ -1,10 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Hash, Plus, UserRound } from 'lucide-react'
-import { createRoom, joinRoom, type Entrance, type Layout, type Theme, type BoardMode } from './rooms'
-import { SectionFields } from './BoardSetup'
+import { createRoom, joinRoom, type Entrance } from './rooms'
+import { SectionFields, useBoardDraft } from './BoardSetup'
 import friends from '/friends.svg'
+import voyageArt from '/themes/voyage.webp'
 
-function Welcome() {
+function Welcome({ sailing }: { sailing: boolean }) {
+  if (sailing) return <div className="welcome">
+    <h1>Sailing retro</h1>
+    <p>Choose a landmark on the map and share an idea with your group.</p>
+    <img alt="A sailing ship between sunshine and a storm, with an anchor and a palm island" width="2720" height="1530" src={voyageArt} />
+  </div>
   return <div className="welcome">
     <h1>Little notes.<br />
       <span>Big ideas.
@@ -30,16 +36,14 @@ function NameField({ name, onChange }: { name: string; onChange: (name: string) 
   </label>
 }
 
-export function Lobby({ creating, initialCode, enter, notice, resume }: {
-  creating: boolean; initialCode: string; enter: (e: Entrance) => void; notice: string; resume?: string
+export function Lobby({ creating, voyage, sailingInvite, initialCode, enter, notice, resume }: {
+  creating: boolean; voyage: boolean; sailingInvite: boolean; initialCode: string; enter: (e: Entrance) => void; notice: string; resume?: string
 }) {
   const [code, setCode] = useState(initialCode)
   const [name, setName] = useState('')
-  const [title, setTitle] = useState('')
-  const [sections, setSections] = useState(['What went well?', 'What could be better?', 'New ideas'])
-  const [layout, setLayout] = useState<Layout>('columns')
-  const [mode, setMode] = useState<BoardMode>('fixed')
-  const [theme, setTheme] = useState<Theme>('meadow')
+  const [title, setTitle] = useState(voyage ? 'Sailing retro' : '')
+  const draft = useBoardDraft(['What went well?', 'What could be better?', 'New ideas'], 'fixed', voyage ? 'voyage' : 'meadow')
+  const { sections, layout, mode, theme } = draft.settings
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -49,12 +53,12 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
     if (!creating && code.length !== 6) return setError('Enter the 6-character code from your host.')
     if (!name.trim()) return setError('Enter a name or nickname.')
     if (creating && !title.trim()) return setError('Give your session a title.')
-    if (creating && sections.some(section => !section.trim())) return setError('Name each section or remove the empty ones.')
+    if (creating && !draft.valid) return setError(theme === 'voyage' ? 'Give each landmark a question.' : 'Name each section or remove the empty ones.')
     setError('')
     setBusy(true)
     try {
       const result = creating
-        ? await createRoom(name.trim(), title.trim(), sections.map(s => s.trim()), layout, mode, theme)
+        ? await createRoom(name.trim(), title.trim(), sections, layout, mode, theme)
         : await joinRoom(name.trim(), code)
       enter(result)
     } catch (err) {
@@ -65,7 +69,7 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
   }
 
   return <main className={creating ? 'create-page' : 'landing'}>
-    {!creating && <Welcome />}
+    {!creating && <Welcome sailing={sailingInvite} />}
     <section className={'panel form-panel ' + (creating ? 'create-panel' : 'join-panel')}>
       {creating && <a href="#" className="back"><ArrowLeft size={17} /> Back to join</a>}
       <h2>{creating ? 'Create a session' : 'Join a session'}</h2>
@@ -81,7 +85,7 @@ export function Lobby({ creating, initialCode, enter, notice, resume }: {
         </label>}
         <NameField name={name} onChange={setName} />
         {creating && <>
-          <SectionFields {...{ sections, setSections, layout, setLayout, mode, setMode, theme, setTheme }} />
+          <SectionFields draft={draft} />
           <p className="form-hint">Share the code after you start. Sessions last up to 24 hours.</p>
         </>}
         {error && <p className="error" role="alert">{error}</p>}

@@ -4,6 +4,7 @@ import { changeRoom, readRoom, RoomError, type Access, type Board, type Change }
 import { RoomDialogs, type Dialog } from './RoomDialogs'
 import { clearBoardPhotos } from './BoardImages'
 import { FixedBoard } from './FixedBoard'
+import { VoyageBoard } from './VoyageBoard'
 import { LivePointers } from './LivePointers'
 import { BoardTabs, type Surface } from './BoardTabs'
 import { BoardCanvas } from './BoardCanvas'
@@ -163,6 +164,7 @@ export function Room({ access, initial, exit }: Props) {
   </main>
 
   const noteCount = board.notes.filter(note => note.boardId === current.id).length
+  const FixedView = current.theme === 'voyage' && !current.backgroundId && current.sections.length === 5 ? VoyageBoard : FixedBoard
   const boardProps = { board, access, current, presenting, busy, open, save }
   return <main className={'room' + (presenting ? ' presenting' : '')}>
     <header className="board-bar">
@@ -193,7 +195,7 @@ export function Room({ access, initial, exit }: Props) {
       {board.host && !presenting && <button onClick={() => open({type:'settings'})}>Manage</button>}
     </div>}
     {view === 'fixed'
-      ? <FixedBoard key={current.id} {...boardProps} />
+      ? <FixedView key={current.id} {...boardProps} />
       : <BoardCanvas key={[current.id, presenting, view, layoutKey].join('-')} list={view === 'list'} {...boardProps} />}
     <LivePointers key={'live-' + current.id} channel={current.cursorChannel} name={board.name} surface={view} />
     {!dialog && (error || notice) && <button className="room-toast" role={error ? 'alert' : 'status'}

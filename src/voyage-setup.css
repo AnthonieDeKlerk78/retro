@@ -1,0 +1,72 @@
+.mode-picker .sailing-choice {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: flex-start;
+  flex-direction: row;
+  padding: 8px;
+  gap: 12px;
+  text-align: left;
+}
+.sailing-choice img {
+  display: block;
+  border-radius: 7px;
+  aspect-ratio: 16 / 9;
+  width: 31%;
+  object-fit: cover;
+}
+.sailing-choice span { display: grid; gap: 3px; color: var(--muted); font-weight: 550; font-size: 13px; }
+.sailing-choice strong { color: var(--ink); font: 900 18px/1.15 var(--heading); letter-spacing: -.025em; }
+.sailing-choice[aria-pressed=true] strong { color: var(--deep-purple); }
+.sailing-choice svg { margin-left: auto; margin-right: 5px; stroke-width: 3; }
+.voyage-questions { margin-bottom: 18px; }
+.voyage-questions label {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 9px;
+}
+.voyage-questions label + label { margin-top: 9px; }
+.voyage-questions span {
+  padding: 7px 0;
+  border-radius: 9px;
+  font-size: 14px;
+  text-align: center;
+  font-weight: 750;
+  background: #bde4ff;
+}
+.voyage-questions label:nth-of-type(2) span { background: #fff1a9; }
+.voyage-questions label:nth-of-type(3) span { background: #ffd0c9; }
+.voyage-questions label:nth-of-type(4) span { background: #e0d4ff; }
+.voyage-questions label:nth-of-type(5) span { background: #baf2dc; }
+.voyage-questions textarea {
+  display: block;
+  padding: 11px 10px;
+  min-height: 46px;
+  height: auto;
+  line-height: 21px;
+  resize: none;
+  field-sizing: content;
+}
+@media (min-width: 900px) {
+  .create-panel .voyage-questions { grid-area: 3 / 1 / 6 / 2; margin-bottom: 0; }
+  .create-panel form:has(.voyage-questions) .form-hint { align-self: end; }
+  .create-panel form:has(.voyage-questions) button[type=submit] { align-self: end; }
+  .create-panel .board-options .theme-picker .scene { height: 76px; }
+  .create-panel .board-options .sailing-choice[aria-pressed=true] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 10px 10px 14px;
+    gap: 14px;
+  }
+  .create-panel .sailing-choice[aria-pressed=true] img { width: 100%; grid-column: 1 / -1; }
+  .create-panel .sailing-choice[aria-pressed=true] span { padding-left: 4px; }
+}
+@media (max-width: 390px) {
+  .mode-picker .sailing-choice { gap: 8px; }
+  .sailing-choice strong { font-size: 16px; }
+  .sailing-choice span { font-size: 12px; }
+  .sailing-choice svg { margin-right: 0; }
+  .voyage-questions label { grid-template-columns: 55px 1fr; gap: 6px; }
+  .voyage-questions span { font-size: 13px; }
+}
